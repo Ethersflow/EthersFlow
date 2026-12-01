@@ -7,7 +7,6 @@ Teams can use EthersFlow to cross-examine critical prompts, documents, decisions
 [![API Status](https://img.shields.io/badge/API-0.5.0-brightgreen.svg)](https://www.ethersflow.com)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-GitHub%20Direct-blue.svg)](mcp-server/README.md)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-Listed-blue)](https://registry.modelcontextprotocol.io)
-[![smithery badge](https://smithery.ai/badge/ethersflow-dev/ethersflow)](https://smithery.ai/servers/ethersflow-dev/ethersflow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Crypto: Ed25519](https://img.shields.io/badge/Attestation-Ed25519__EdDSA-purple.svg)](/.well-known/jwks.json)
 
@@ -736,7 +735,6 @@ Import [`postman/ethersflow.postman_collection.json`](postman/ethersflow.postman
 
 ### MCP Listings
 - Official MCP Registry: https://registry.modelcontextprotocol.io (search "Ethersflow")
-- Smithery: https://smithery.ai/servers/ethersflow-dev/ethersflow
 - Glama: https://glama.ai/mcp/servers/Ethersflow/EthersFlow
 
 ---
