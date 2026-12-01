@@ -1,16 +1,16 @@
 {
   "name": "@ethersflow/mcp-server",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "mcpName": "io.github.Ethersflow/EthersFlow",
-  "description": "Model Context Protocol (MCP) server for EthersFlow — run proposed agent actions through federated adversarial multi-model consensus before executing them.",
+  "description": "MCP server for the hosted EthersFlow adversarial AI review and runtime agent action verification platform.",
   "type": "module",
   "main": "index.js",
   "bin": { "ethersflow-mcp": "index.js" },
-  "files": ["index.js", "README.md", "llms-install.md", "server.json", "manifest.json"],
+  "files": ["index.js", "telemetry.js", "README.md", "llms-install.md", "server.json", "manifest.json"],
   "scripts": {
     "start": "node index.js",
-    "lint": "node --check index.js",
-    "prepublishOnly": "node --check index.js"
+    "lint": "node --check index.js && node --check telemetry.js",
+    "prepublishOnly": "node --check index.js && node --check telemetry.js"
   },
   "engines": { "node": ">=18.0.0" },
   "keywords": ["mcp", "model-context-protocol", "ai-safety", "adversarial-consensus", "hallucination-prevention", "trust-layer", "ethersflow"],

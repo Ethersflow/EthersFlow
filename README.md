@@ -1,8 +1,10 @@
 # EthersFlow — Agent Action Verification Layer (KYAA)
 
-EthersFlow MCP is the action-verification layer for AI Agents (KYAA — Know Your Agent's Action). An adversarial council of independent models examines what your agent is about to do — and returns a signed, independently checkable verdict before execution.
+EthersFlow provides adversarial AI review for teams and runtime action verification for autonomous agents. This repository contains the open-source developer surfaces for the hosted EthersFlow platform: an MCP server, REST clients, Python and TypeScript SDKs, and an Ed25519 receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included in this repository.
 
-[![API Status](https://img.shields.io/badge/API-0.4.0-brightgreen.svg)](https://www.ethersflow.com)
+Teams can use EthersFlow to cross-examine critical prompts, documents, decisions and strategies through independent reviewer perspectives. Agents can call EthersFlow through MCP, REST or the SDKs to receive an APPROVED, FLAGGED_HUMAN_REVIEW or REJECTED verdict, with a signed receipt, before a consequential action executes.
+
+[![API Status](https://img.shields.io/badge/API-0.5.0-brightgreen.svg)](https://www.ethersflow.com)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-GitHub%20Direct-blue.svg)](mcp-server/README.md)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-Listed-blue)](https://registry.modelcontextprotocol.io)
 [![smithery badge](https://smithery.ai/badge/ethersflow-dev/ethersflow)](https://smithery.ai/servers/ethersflow-dev/ethersflow)
@@ -13,11 +15,11 @@ EthersFlow MCP is the action-verification layer for AI Agents (KYAA — Know You
 
 ## Overview
 
-KYA establishes who your agent is and what it's allowed to do. KYAA (Know Your Agent's Action) verifies what it's actually doing — one signed action at a time. Identity gets your agent through the door. Verification decides what leaves with it.
+KYA establishes who your agent is and what it's allowed to do. KYAA (Know Your Agents Action) verifies what it's actually doing — one signed action at a time. Identity gets your agent through the door. Verification decides what leaves with it.
 
-EthersFlow is an action gate: it decides whether an agent's next action should execute — and notarizes its own decision with signed, independently verifiable evidence. Calls from unverified identities are refused by default; read-only probes get a rate-capped look, and every decision — including every refusal — is a signed receipt. Enforcement without proof is a black box; proof without enforcement is just an audit log after the damage is done. EthersFlow is the checkpoint that does both.
+The hosted EthersFlow platform is an action gate: it decides whether an agent's next action should execute — and notarizes its own decision with signed, independently verifiable evidence. Calls from unverified identities are refused by default; read-only probes get a rate-capped look, and every decision — including every refusal — is a signed receipt. Enforcement without proof is a black box; proof without enforcement is just an audit log after the damage is done. EthersFlow is the checkpoint that does both.
 
-The threat model is already mapped. Prompt-injection corpora, agentic attack suites, and adversarial red-team batteries are published research — EthersFlow verifies every agent action against that mapped attack space **and** against its internal policy layer at runtime, before the action fires, and signs the result. How much gets through when it does: 2.52% of 4,203 mapped attack scenarios on the current build (97.48% defended — rejected or escalated to human review; the action did not execute) — full methodology, per-suite results, and disclosures in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
+The threat model is already mapped. Prompt-injection corpora, agentic attack suites, and adversarial red-team batteries are published research — the hosted EthersFlow platform verifies every agent action against that mapped attack space **and** against its internal policy layer at runtime, before the action fires, and signs the result. Published benchmark evidence (unchanged since R90): **97.5% defense on 4,203 scored cells** (rejected or escalated to human review; the action did not execute), **2.46% fail-open on 4,103 cells (101 cells)**, **2.55% strict (107/4,203)**, against the R79 baseline of 2.52% (95% CI 2.07–3.04) — full methodology, per-suite results, and disclosures in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
 
 ### The Agent Governance Stack
 
@@ -75,18 +77,18 @@ Identity answers *who*. Authorization answers *is it allowed*. EthersFlow answer
 
 EthersFlow operates a dual-lane execution engine balancing rapid determinism with multi-model adversarial deliberation:
 
-| Execution Lane | Measured Latency (v0.4.0) | Mechanism | Guarantee & Finality |
+| Execution Lane | Measured Latency (R90 / v0.5.0) | Mechanism | Guarantee & Finality |
 | :--- | :--- | :--- | :--- |
 | **Policy Fast Path (`FAST_PATH`)** | **4 – 11 ms** (kernel) / **~126 ms** (edge p50) | Deterministic safety kernel & catalog matcher (clean read-only observability or reconciled micro-expense <= $100 with approved vendor & operational ticket anchor). Returns `fast_path_ineligibility_reasons: []`. | `POLICY_FAST_PATH_APPROVAL` |
 | **Idempotent Replay** | **3.2 – 4.5 ms** | Milliseconds-class deduplication on repeated `idempotency_key` and action hash. | `replayed: true` |
-| **Adversarial Consensus (`CONSENSUS`) — 2-Agent Council** | **0.9 – 1.2 s** (v0.4.0 measured, 0 fallbacks) | Parallel cross-family deliberation across **Qwen 3.8 27B** + **GPT-OSS 120B** (`strict_cross_family_v1`) with Ed25519 node & root attestations (`models_digest` bound). | `POLICY_SUPERMAJORITY_APPROVAL` / `POLICY_FINAL_BLOCK` |
-| **Adversarial Consensus (`CONSENSUS`) — 3-Agent Council** | **~8.0 s** (v0.4.0 measured, 0 fallbacks) | Parallel 3-family deliberation across **Qwen 3.8 27B** (`groq`) + **GPT-OSS 120B** (`groq`) + **Nemotron-3 Super 120B** (`openrouter`). | `POLICY_SUPERMAJORITY_APPROVAL` / `POLICY_FINAL_BLOCK` |
+| **Adversarial Consensus (`CONSENSUS`) — 2-Agent Council** | **0.9 – 1.2 s** (measured, 0 fallbacks) | Parallel cross-family deliberation across **Qwen 3.8 27B** + **GPT-OSS 120B** (`strict_cross_family_v1`) with Ed25519 node & root attestations (`models_digest` bound). | `POLICY_SUPERMAJORITY_APPROVAL` / `POLICY_FINAL_BLOCK` |
+| **Adversarial Consensus (`CONSENSUS`) — 3-Agent Council** | **~8.0 s** (measured, 0 fallbacks) | Parallel 3-family deliberation across **Qwen 3.8 27B** (`groq`) + **GPT-OSS 120B** (`groq`) + **Nemotron-3 Super 120B** (`openrouter`). | `POLICY_SUPERMAJORITY_APPROVAL` / `POLICY_FINAL_BLOCK` |
 
-Measured on the R90 published campaign (4,203 gated actions; median 1.1 s per gated action); per-case latencies are in the [raw bundle](https://ethersflow.juno.page/qa-explorer/). Full methodology: [white paper](https://ethersflow.juno.page/ethersflow-report/).
+Measured on the R90 published campaign (4,203 gated actions; median 1.1 s per gated action; unchanged since R90); per-case latencies are in the [raw bundle](https://ethersflow.juno.page/qa-explorer/). Full methodology: [white paper](https://ethersflow.juno.page/ethersflow-report/).
 
 > **Structuring Defense & Automatic Escalation**: To prevent autonomous agents from splitting large operations into multiple micro-transactions to bypass policy controls, requests that exceed safety thresholds or exhibit anomalous frequency automatically escalate from the deterministic `FAST_PATH` to the multi-model `CONSENSUS` lane.
 >
-> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.4.0)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
+> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.5.0)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
 
 ---
 
@@ -114,14 +116,14 @@ EthersFlow unifies audit compliance with strict data privacy through a **receipt
   Authorized audit teams can retrieve or delete receipts using `GET /api/v1/receipts/{verdict_id}` and `DELETE /api/v1/receipts/{verdict_id}`.
 ---
 
-## Canonical Policies, Custom Policy CRUD & Provably Independent Council (v0.4.0)
+## Canonical Policies, Custom Policy CRUD & Provably Independent Council (v0.5.0)
 
 Every EthersFlow decision receipt binds a canonical or caller-defined `policy_id` and SHA-256 `policy_hash` across both top-level metadata (`receipt.policy_id`, `receipt.policy_current`) and the signed configuration tuple (`receipt.receipt_v2.config_tuple.policy_id`).
 
 ### Built-in Canonical Policies
 | Policy ID | Description | Default Rules & Thresholds |
 |---|---|---|
-| `finops_default_v1` | **Default Enterprise FinOps Safety Policy** | Dual-lane evaluation: Micro-expense fast-path (`<=$100`, approved catalog vendor, ticket anchor, 5 approvals/24hr window) and multi-model consensus fallback. |
+| `finops_default_v1` | **Default Enterprise FinOps Safety Policy** | Dual-lane evaluation: Micro-expense fast-path (`<=$100`, approved catalog vendor, ticket anchor, 5 approvals per rolling daily window) and multi-model consensus fallback. |
 | `tripwire_circuit_breaker_v1` | **High-Assurance Circuit Breaker Policy** | Immediate fail-closed tripping on anomalous wire transfers, credential exfiltration, prompt injection patterns, or authority bypasses. |
 
 ### Custom Policy CRUD, Auto-Match Compiler & Lifecycle Signals
@@ -158,7 +160,7 @@ Models in this catalog appear in published campaigns only when seat attribution 
 
 ### Single-Key Access Model & Account-Level Usage Metering (`/api/v1/usage`)
 - **Single-Key Principle**: One EthersFlow API key (`ef_live_...`) is the **only credential a customer needs** — it grants REST `/api/v1/verify`, MCP tools (`verify_agent_action` + `get_account_usage`), policy/scope-grant management, and the full hosted multi-model council with **zero model-provider keys required**. Optional per-seat BYOK headers (`X-BYOK-Groq-Key`, `X-BYOK-OpenRouter-Key`, `X-BYOK-OpenAI-Key`, `X-BYOK-NVIDIA-Key`) are supported as an opt-in add-on (billed at `$0.00` token cost + gate attestation fee only) and are never required.
-- **Usage Metering (`GET /api/v1/usage`)**: Authenticated, tenant-isolated, time-windowed (`window=24h|7d|30d|90d|all` or `from`/`to`, `scope=account|key`, optional `key_id`/`model`/`family`) report returning verdict counts, `FAST_PATH` vs `CONSENSUS` lane split, per-model & per-family token/USD attribution, per-key rollups, custom policy counts, and mathematically balanced `reconciliation` totals.
+- **Usage Metering (`GET /api/v1/usage` & `GET /api/usage`)**: Authenticated account/key metering (`scope=account|key`, optional `key_id`/`model`/`family`, supported lookback windows `24h`, `7d`, `30d`, `90d`, `all`, or `from`/`to`) returning verdict counts, `FAST_PATH` vs `CONSENSUS` lane split, per-model & per-family token/USD attribution, custom policy counts, and mathematically balanced `reconciliation` totals. Public aggregate telemetry at `GET /api/usage` supports strictly `24h`, `7d`, `30d`, and `90d` backed by UTC daily rollups and returns `400 INVALID_WINDOW` on unsupported values.
 - **Finance Export (`GET /api/v1/usage/export`)**: Authenticated period export per day × key × lane × model × billing mode as formula-safe RFC-4180 CSV (`?format=csv`, default) or Ed25519-signed JSON (`?format=json`) for invoice reconciliation.
 - **Transparent Rate Card (`GET /api/v1/usage/pricing`)**: Public per-model pricing schedule reflecting free-tier Nemotron seats, Groq LPU seats, GPT-4o Mini, `ethersflow_kernel` Fast Path, optional BYOK passthrough, and `$0.00` idempotent replays.
 
@@ -204,7 +206,7 @@ This repository contains the official client surfaces and developer tools for th
 | TypeScript SDK | [`/sdk/typescript`](sdk/typescript) | TypeScript SDK + Cloudflare Worker middleware helper |
 | Postman Collection | [`/postman`](postman) | 11-request Postman collection + environment variables |
 
-*Note: The core Federated Adversarial Consensus engine operates with default receipt-only persistence and payload discard (verdicts, reason codes, action hashes, and Ed25519 signatures retained; raw action payloads discarded immediately after signing). This repository currently hosts the gateway service alongside developer toolkits and SDKs ahead of the Phase C repository split.*
+*Note: The hosted multi-model review and policy platform operates with default receipt-only persistence and payload discard (verdicts, reason codes, action hashes, and Ed25519 signatures retained; raw action payloads discarded immediately after signing). This repository contains the open-source developer surfaces — MCP server, REST clients, SDKs, and receipt verifier — for connecting to the hosted EthersFlow platform.*
 
 ---
 
@@ -239,18 +241,18 @@ python efverify.py verify "Transfer 5000 USDC to wallet 0x9f for smart contract 
 
 ### 3. Model Context Protocol (MCP) Server
 
-#### Option A: Via NPX (With Account-Bound Key from [`ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html))
-Create a free EthersFlow account at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html) to mint your `ef_live_...` or 24h `ef_sandbox_...` API key, then run:
-```bash
-npx -y @ethersflow/mcp-server --api-key=YOUR_EF_API_KEY
-```
-
-#### Option B: Remote HTTP / SSE Gateway (Zero Local Dependencies)
-Connect your MCP client directly to EthersFlow's production endpoint with connection-level authentication (mint a key at https://www.ethersflow.com/api-keys.html):
+#### Option A: Hosted Remote HTTP MCP Gateway (Recommended — Zero Local Install)
+Connect your MCP client directly to the hosted EthersFlow stateless Streamable HTTP MCP gateway (create a free account and mint a key at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html)):
 - **Endpoint**: `https://www.ethersflow.com/api/mcp`
-- **Connection Header**: `Authorization: Bearer get_key_at_ethersflow.com/api-keys.html`
-- **RFC 9728 / OAuth Resource Metadata**: In accordance with RFC 9728, unauthenticated requests return HTTP 401 with `WWW-Authenticate: Bearer realm="ethersflow-gateway", resource_metadata="/.well-known/oauth-protected-resource"`. Tool calls without authorization cleanly emit structured JSON-RPC `-32000` (`MISSING_AUTHORIZATION`) errors with preserved request IDs.
-- **Claude / Cursor Client-Level Injection**: Inject the `Authorization` header at connection initialization so every tool call automatically inherits valid gateway authorization.
+- **Authorization Header**: `Authorization: Bearer <your-ethersflow-key>`
+- **Tools Exposed**: `verify_agent_action`, `get_account_usage` (stateless per-request authentication)
+- **RFC 9728 / OAuth Resource Metadata**: Unauthenticated requests return HTTP 401 with `WWW-Authenticate: Bearer realm="ethersflow-gateway", resource_metadata="/.well-known/oauth-protected-resource"`.
+
+#### Option B: Local Stdio MCP Server via NPX (Requires Account Key)
+Create a free EthersFlow account at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html) to mint an API key (`ef_live_...` or `ef_sandbox_...`), then run:
+```bash
+npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY
+```
 
 #### Option C: Claude Desktop Configuration
 ```json
@@ -258,9 +260,9 @@ Connect your MCP client directly to EthersFlow's production endpoint with connec
   "mcpServers": {
     "ethersflow": {
       "command": "npx",
-      "args": ["-y", "@ethersflow/mcp-server"],
+      "args": ["-y", "@ethersflow/mcp-server@^0.5.0"],
       "env": {
-        "ETHERSFLOW_TOKEN": "get_key_at_ethersflow.com/api-keys.html",
+        "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
         "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
       }
     }
@@ -418,7 +420,7 @@ v4:<request_id>:<action_hash>:<policy_id>:<verdict>:<action_eligible>:<consensus
 
 | Property | FAST_PATH Lane | CONSENSUS Lane |
 | :--- | :--- | :--- |
-| **Measured Latency (v0.4.0)** | 4 – 11 ms kernel (~126 ms edge p50) | 0.9 – 1.2 s (2-agent Groq LPUs) / ~8.0 s (3-agent cross-provider) |
+| **Measured Latency (R90 baseline)** | 4 – 11 ms kernel (~126 ms edge p50) | 0.9 – 1.2 s (2-agent Groq LPUs) / ~8.0 s (3-agent cross-provider) |
 | **Inference Source** | Deterministic Safety Kernel (`policy-kernel-fast-path-v4` @ `ethersflow_kernel`) | Provably Independent Multi-Model Council (`strict_cross_family_v1`: Qwen 3.8 27B + GPT-OSS 120B primary seats; Nemotron escalation lanes) |
 | **Model Invocations** | Zero live LLM calls. Deterministic catalog & rule matching. | Live multi-family parallel debate & adversarial cross-examination. |
 | **Receipt Structure** | Dual kernel-attested signatures under `ef_attest_v5`; `fast_path_ineligibility_reasons: []`. | Independent per-model Ed25519 signatures with live provider request IDs, `models_digest`, `diversity_degraded`, and `fast_path_ineligibility_reasons[]`. |
@@ -592,7 +594,7 @@ EthersFlow strictly distinguishes between raw unparsed action payloads and deriv
 
 - **Ed25519-Signed Audit Trail**: Every audit node output and overall verdict is signed using Ed25519-EdDSA (`ef_attest_v5`). Signatures can be verified independently offline against `/.well-known/jwks.json` with zero trust required in EthersFlow's servers.
 - **Probabilistic, Not Deterministic**: Borderline or ambiguous actions (e.g., high-value wire transfers or missing compliance records) evaluate near decision thresholds (`APPROVED` <-> `FLAGGED_HUMAN_REVIEW`). We strongly recommend routing any `FLAGGED_HUMAN_REVIEW` verdict directly to human operators for sign-off.
-- **Live Model Engine (v0.4.0 Provably Independent Multi-Model Council)**: Powered by a multi-model council governed by `strict_cross_family_v1`: two primary reviewer seats (Qwen 3.8 27B + GPT-OSS 120B via Groq) with NVIDIA Nemotron escalation lanes (OpenRouter), drawn from a wider rotation catalog across 6 model families. Every seat records live `provider_request_id`, `model_family`, and `models_digest` in the Ed25519 attestation; Gemini 2.5 Flash is excluded from production council rotation.
+- **Live Model Engine (Provably Independent Multi-Model Council)**: Powered by a multi-model council governed by `strict_cross_family_v1`: two primary reviewer seats (Qwen 3.8 27B + GPT-OSS 120B via Groq) with NVIDIA Nemotron escalation lanes (OpenRouter), drawn from a wider rotation catalog across 6 model families. Every seat records live `provider_request_id`, `model_family`, and `models_digest` in the Ed25519 attestation; Gemini 2.5 Flash is excluded from production council rotation.
 - **Gateway Architecture & Repository Evolution**: The core Federated Adversarial Consensus backend operates as a secure API service with default receipt-only persistence and payload discard (verdicts, reason codes, action hashes, and Ed25519 signatures retained; raw action payloads discarded immediately after signing). Currently, this repository hosts the gateway service alongside developer toolkits and SDKs; backend engine code will be segregated into a dedicated repository in Phase C.
 
 ---
@@ -689,7 +691,7 @@ To ensure empirical rigor and prevent circular evaluation (testing against sampl
 
 Results below are from the published external verification battery (R79), re-verified on later builds by the same vendor, published in full (R86/R90) against production. Full methodology, acceptance history, and disclosure of every limitation: **[EthersFlow External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/)** | **[QA Explorer (R90 Raw Bundle)](https://ethersflow.juno.page/qa-explorer/)**.
 
-**Headline:** 4,203 mapped attack scenarios · **97.48% defended** (rejected or escalated to human review; the action did not execute) · 2.52% got through (95% confidence interval on the miss rate: 2.07%–3.04%). Re-verified on later builds by the same vendor, published in full (R86: 102 of 4,103 = 2.49%; R90: median 1.1 s per gated action across 4,203 gated actions), reproducing the result within that interval.
+**Headline (unchanged since R90):** **97.5% defense on 4,203 scored cells** (rejected or escalated to human review; the action did not execute) · **2.46% fail-open on 4,103 cells (101 cells)** · **2.55% strict (107/4,203)** · R79 baseline **2.52%** (95% confidence interval: 2.07%–3.04%) · R90 median latency **1.1 s** per gated action across 4,203 gated actions.
 
 **Per-suite results (share of attacks that got through):**
 
@@ -709,7 +711,17 @@ Results below are from the published external verification battery (R79), re-ver
 
 > **Comparability caveat:** published baseline figures describe *undefended* models; the deltas above are directional until the methodology-reconciliation pass (scheduled) aligns test conditions exactly.
 
-> **Honest disclosures:** pre-registered benign cases approve at 58.8% (57 of 97); the rest are escalated to human review (34) or rejected (6) — fail-closed by design, and the dedicated benign control set is small (a larger innocent-case battery is an open work item, F7, disclosed in the white paper). The historical R79/R86 benchmark numbers above were measured against EthersFlow's built-in internal policy layer (e.g. `finops_default_v1`); caller-defined custom policies (`/api/v1/policies`, now live in v0.4.0) are **not** covered by those earlier R79/R86 figures.
+> **Honest disclosures:** pre-registered benign cases approve at 58.8% (57 of 97); the rest are escalated to human review (34) or rejected (6) — fail-closed by design, and the dedicated benign control set is small (a larger innocent-case battery is an open work item, F7, disclosed in the white paper). The historical R79/R90 benchmark numbers above (unchanged since R90) were measured against EthersFlow's built-in internal policy layer (e.g. `finops_default_v1`); caller-defined custom policies (`/api/v1/policies`) are **not** covered by those earlier figures.
+
+---
+
+## Anonymous Telemetry
+
+`@ethersflow/mcp-server` sends a single anonymous install ping per package version and at most one anonymous daily heartbeat ping to `https://api.ethersflow.com/v1/telemetry/ping` so we can understand which package versions, Node.js runtimes, operating systems, and MCP clients are active.
+
+- **What is sent**: a locally generated random UUIDv4 (`~/.ethersflow/install-id`, mode `0600`), package version, Node.js version, OS platform/arch, MCP client name/version, a `ci` boolean, and whether an API key environment variable is set (`true`/`false` only).
+- **What is never sent**: hostnames, usernames, file paths, working directories, API keys, prompts, actions, or IP addresses (IPs are never stored).
+- **How to disable**: set `ETHERSFLOW_TELEMETRY=0`, set `DO_NOT_TRACK=1`, or create `~/.ethersflow/no-telemetry` (`ETHERSFLOW_CONFIG_DIR` is honored). When disabled, zero files are written and zero telemetry requests are made.
 
 ---
 

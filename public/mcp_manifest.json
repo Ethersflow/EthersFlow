@@ -1,22 +1,22 @@
 {
   "$schema": "https://modelcontextprotocol.io/schemas/server-manifest.json",
   "name": "ethersflow-agent-trust-gate",
-  "displayName": "EthersFlow — Multi-Model Adversarial Agent Verification",
-  "description": "Verification middleware for AI agents. Forces independent LLMs into adversarial debate to cross-examine agent decisions before execution. Prevents hallucinations and unauthorized side-effects.",
+  "displayName": "EthersFlow — Adversarial AI Review & Agent Action Verification",
+  "description": "Hosted adversarial AI review and runtime agent action verification platform. Independent models cross-examine proposed actions and return signed Ed25519 verdicts before execution.",
   "vendor": "EthersFlow Inc.",
   "homepage": "https://www.ethersflow.com",
   "repository": "https://github.com/Ethersflow/EthersFlow",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "transport": {
-    "type": "http-sse",
+    "type": "streamable-http",
     "url": "https://www.ethersflow.com/api/mcp"
   },
   "capabilities": {
     "tools": [
       {
         "name": "verify_agent_action",
-        "description": "Cross-examine and gate autonomous AI agent action decisions (e.g. trades, claims, emails) via federated multi-model consensus prior to execution.",
+        "description": "Cross-examine and gate autonomous AI agent action decisions via the hosted EthersFlow multi-model verification platform prior to execution.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -30,7 +30,7 @@
             },
             "agent_count": {
               "type": "number",
-              "description": "Number of adversarial audit nodes (1 to 5, default 3)."
+              "description": "Number of adversarial audit nodes (1 to 5, default 2)."
             },
             "persona_preset": {
               "type": "string",
@@ -54,6 +54,17 @@
             }
           },
           "required": ["agent_action"]
+        }
+      },
+      {
+        "name": "get_account_usage",
+        "description": "Inspect account-level or key-level EthersFlow usage metering, lane split, and invoice reconciliation totals.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "scope": { "type": "string", "enum": ["account", "key"] },
+            "window": { "type": "string", "enum": ["24h", "7d", "30d", "90d", "all"] }
+          }
         }
       }
     ]

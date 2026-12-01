@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Ethersflow/EthersFlow",
-  "display_name": "EthersFlow — Trust Gate for AI Agents",
-  "title": "EthersFlow — Trust Gate for AI Agents",
-  "description": "Trust gate for AI agents: multi-model adversarial consensus, signed and verifiable verdicts.",
-  "version": "0.4.0",
+  "display_name": "EthersFlow — Adversarial AI Review & Agent Action Verification",
+  "title": "EthersFlow — Adversarial AI Review & Agent Action Verification",
+  "description": "Hosted adversarial AI review and runtime agent action verification with signed Ed25519 verdicts.",
+  "version": "0.5.0",
   "repository": {
     "url": "https://github.com/Ethersflow/EthersFlow",
     "source": "github"
@@ -17,7 +17,7 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "Bearer token API key for EthersFlow (get one free at https://www.ethersflow.com/api-keys.html)",
+          "description": "Bearer token API key for the hosted EthersFlow platform (create a free account at https://www.ethersflow.com/api-keys.html)",
           "isRequired": true,
           "isSecret": true
         }
@@ -28,14 +28,14 @@
     {
       "registryType": "npm",
       "identifier": "@ethersflow/mcp-server",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "transport": {
         "type": "stdio"
       },
       "environmentVariables": [
         {
           "name": "ETHERSFLOW_TOKEN",
-          "description": "EthersFlow API key (get one free at https://www.ethersflow.com/api-keys.html, or run with --demo)",
+          "description": "EthersFlow API key (create a free account at https://www.ethersflow.com/api-keys.html)",
           "isRequired": true,
           "isSecret": true
         }

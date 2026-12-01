@@ -1,19 +1,19 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Ethersflow/EthersFlow",
-  "title": "EthersFlow — Trust Gate for AI Agents",
-  "description": "Trust gate for AI agents: multi-model adversarial consensus, signed and verifiable verdicts.",
+  "title": "EthersFlow — Adversarial AI Review & Agent Action Verification",
+  "description": "Hosted adversarial AI review and runtime agent action verification with signed Ed25519 verdicts.",
   "repository": { "url": "https://github.com/Ethersflow/EthersFlow", "source": "github" },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "websiteUrl": "https://www.ethersflow.com",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ethersflow/mcp-server",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "transport": { "type": "stdio" },
       "environmentVariables": [
-        { "description": "EthersFlow API key (get one free at https://www.ethersflow.com/api-keys.html, or run with --demo)", "isRequired": true, "isSecret": true, "name": "ETHERSFLOW_TOKEN" }
+        { "description": "EthersFlow API key (create a free account at https://www.ethersflow.com/api-keys.html)", "isRequired": true, "isSecret": true, "name": "ETHERSFLOW_TOKEN" }
       ]
     }
   ],

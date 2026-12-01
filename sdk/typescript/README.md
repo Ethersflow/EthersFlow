@@ -1,6 +1,6 @@
 # @ethersflow/sdk
 
-Official TypeScript SDK and Cloudflare Worker middleware for **EthersFlow** — the multi-model trust layer that verifies AI agent action directives through adversarial consensus before execution.
+Official TypeScript SDK and Cloudflare Worker middleware for the hosted **EthersFlow** adversarial AI review and runtime agent action verification platform.
 
 ## Installation
 

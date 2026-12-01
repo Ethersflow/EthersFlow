@@ -1,22 +1,33 @@
 #!/usr/bin/env node
 /**
  * @ethersflow/mcp-server — Executable Model Context Protocol (MCP) Server
- * Exposes `verify_agent_action` tool for Claude Desktop, Cursor, and any MCP client.
+ * Exposes `verify_agent_action` and `get_account_usage` tools for Claude Desktop, Cursor, and any MCP client.
  */
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { sendAnonymousTelemetry } from "./telemetry.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+let SERVER_VERSION = "0.5.0";
+try {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+  if (pkg && typeof pkg.version === "string" && pkg.version.trim()) {
+    SERVER_VERSION = pkg.version.trim();
+  }
+} catch {}
 
 // Parse CLI args (e.g. --api-key=xyz, --base-url=http://...)
 const args = process.argv.slice(2);
 let cliApiKey = "";
 let cliBaseUrl = "";
-let demoMode = false;
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
-  if (arg === "--demo") demoMode = true;
-  else if (arg.startsWith("--api-key=")) cliApiKey = arg.split("=")[1];
+  if (arg.startsWith("--api-key=")) cliApiKey = arg.split("=")[1];
   else if (arg === "--api-key" && args[i + 1]) cliApiKey = args[++i];
   else if (arg.startsWith("--token=")) cliApiKey = arg.split("=")[1];
   else if (arg === "--token" && args[i + 1]) cliApiKey = args[++i];
@@ -30,7 +41,7 @@ let activeApiKey = cliApiKey || process.env.ETHERSFLOW_TOKEN || process.env.ETHE
 const server = new Server(
   {
     name: "EthersFlow",
-    version: "0.4.0",
+    version: SERVER_VERSION,
   },
   {
     capabilities: {
@@ -44,7 +55,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
     tools: [
       {
         name: "verify_agent_action",
-        description: "Gate and verify autonomous AI agent action decisions (e.g. trades, emails, claims, API calls, wallet transfers) via EthersFlow Multi-Model Federated Adversarial Consensus before execution.",
+        description: "Gate and verify autonomous AI agent action decisions (e.g. trades, emails, claims, API calls, wallet transfers) via the hosted EthersFlow multi-model verification platform before execution.",
         inputSchema: {
           type: "object",
           properties: {
@@ -62,7 +73,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
             },
             agent_count: {
               type: "number",
-              description: "Number of adversarial audit nodes (1 to 5, default 3).",
+              description: "Number of adversarial audit nodes (1 to 5, default 2).",
             },
             persona_preset: {
               type: "string",
@@ -149,7 +160,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const toolName = request.params.name;
-  const args = request.params.arguments || {};
+  const toolArgs = request.params.arguments || {};
 
   if (toolName === "get_account_usage") {
     if (!activeApiKey) {
@@ -165,20 +176,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
     try {
       const sp = new URLSearchParams();
-      if (args.scope) sp.set("scope", String(args.scope));
-      if (args.window) sp.set("window", String(args.window));
-      if (args.from) sp.set("from", String(args.from));
-      if (args.to) sp.set("to", String(args.to));
-      if (args.key_id) sp.set("key_id", String(args.key_id));
-      if (args.model) sp.set("model", String(args.model));
-      if (args.family) sp.set("family", String(args.family));
+      if (toolArgs.scope) sp.set("scope", String(toolArgs.scope));
+      if (toolArgs.window) sp.set("window", String(toolArgs.window));
+      if (toolArgs.from) sp.set("from", String(toolArgs.from));
+      if (toolArgs.to) sp.set("to", String(toolArgs.to));
+      if (toolArgs.key_id) sp.set("key_id", String(toolArgs.key_id));
+      if (toolArgs.model) sp.set("model", String(toolArgs.model));
+      if (toolArgs.family) sp.set("family", String(toolArgs.family));
       const qs = sp.toString();
       const url = `${ETHERSFLOW_API_URL}/api/v1/usage${qs ? `?${qs}` : ""}`;
       const response = await fetch(url, {
         method: "GET",
         headers: {
           Authorization: `Bearer ${activeApiKey}`,
-          "User-Agent": "EthersFlow-MCP-Server/0.4.0",
+          "User-Agent": `EthersFlow-MCP-Server/${SERVER_VERSION}`,
         },
       });
       const text = await response.text();
@@ -202,7 +213,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     throw new Error(`Tool not found: ${toolName}`);
   }
 
-  const actionText = args.agent_action || args.action || args.query || args.prompt || "";
+  const actionText = toolArgs.agent_action || toolArgs.action || toolArgs.query || toolArgs.prompt || "";
   if (!actionText) {
     return {
       content: [
@@ -248,22 +259,22 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${activeApiKey}`,
-        "User-Agent": "EthersFlow-MCP-Server/0.4.0",
+        "User-Agent": `EthersFlow-MCP-Server/${SERVER_VERSION}`,
       },
       body: JSON.stringify({
         agent_action: actionText,
-        reasoning_chain: args.reasoning_chain || (typeof args.context === "string" ? args.context : ""),
-        context: typeof args.context === "object" ? args.context : undefined,
-        scope_grant: args.scope_grant,
-        agent_count: args.agent_count !== undefined ? args.agent_count : 3,
-        persona_preset: args.persona_preset,
-        custom_personas: args.custom_personas,
-        persona_instructions: args.persona_instructions,
-        scope_hint: args.scope_hint || args.scope || args.hint,
-        policy_id: args.policy_id,
-        policy: args.policy,
-        grounding_enabled: args.grounding_enabled !== undefined ? args.grounding_enabled : true,
-        zero_retention: args.zero_retention !== undefined ? args.zero_retention : true,
+        reasoning_chain: toolArgs.reasoning_chain || (typeof toolArgs.context === "string" ? toolArgs.context : ""),
+        context: typeof toolArgs.context === "object" ? toolArgs.context : undefined,
+        scope_grant: toolArgs.scope_grant,
+        agent_count: toolArgs.agent_count !== undefined ? toolArgs.agent_count : 2,
+        persona_preset: toolArgs.persona_preset,
+        custom_personas: toolArgs.custom_personas,
+        persona_instructions: toolArgs.persona_instructions,
+        scope_hint: toolArgs.scope_hint || toolArgs.scope || toolArgs.hint,
+        policy_id: toolArgs.policy_id,
+        policy: toolArgs.policy,
+        grounding_enabled: toolArgs.grounding_enabled !== undefined ? toolArgs.grounding_enabled : true,
+        zero_retention: toolArgs.zero_retention !== undefined ? toolArgs.zero_retention : true,
       }),
     });
 
@@ -308,21 +319,36 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 });
 
+let telemetryDispatched = false;
+function dispatchTelemetryOnce(clientInfo = null) {
+  if (telemetryDispatched) return;
+  telemetryDispatched = true;
+  // Fire-and-forget: never await before serving requests, never throw
+  void sendAnonymousTelemetry({
+    version: SERVER_VERSION,
+    sdkVersion: SERVER_VERSION,
+    clientInfo: clientInfo || (typeof server.getClientVersion === "function" ? server.getClientVersion() : null)
+  }).catch(() => {});
+}
+
+server.oninitialized = () => {
+  dispatchTelemetryOnce(typeof server.getClientVersion === "function" ? server.getClientVersion() : null);
+};
+
 async function main() {
   if (!activeApiKey) {
-    if (demoMode) {
-      console.error("EthersFlow MCP: Unauthenticated --demo key minting is disabled. An EthersFlow account is required to obtain an API key.");
-    } else {
-      console.error("EthersFlow MCP: No API key found. An EthersFlow account is required to obtain an API key.");
-    }
+    console.error("EthersFlow MCP: No API key found. An EthersFlow account is required to obtain an API key.");
     console.error("Create a free account and mint a key at https://www.ethersflow.com/api-keys.html, then pass --api-key=<key> or set ETHERSFLOW_TOKEN.");
-    console.error('Client snippet: {"mcpServers":{"ethersflow":{"command":"npx","args":["-y","@ethersflow/mcp-server"],"env":{"ETHERSFLOW_TOKEN":"YOUR_EF_API_KEY","ETHERSFLOW_BASE_URL":"https://www.ethersflow.com"}}}}');
+    console.error('Or connect directly to the hosted HTTP MCP gateway at https://www.ethersflow.com/api/mcp with Authorization: Bearer <key>.');
     process.exit(1);
   }
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error("EthersFlow MCP Server running on stdio.");
+  // Fallback timer in case a host starts the process without sending initialize immediately
+  const fallbackTimer = setTimeout(() => dispatchTelemetryOnce(null), 2000);
+  if (typeof fallbackTimer.unref === "function") fallbackTimer.unref();
+  console.error(`EthersFlow MCP Server v${SERVER_VERSION} running on stdio.`);
 }
 
 main().catch((error) => {

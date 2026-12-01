@@ -1,7 +1,7 @@
 {
   "name": "EthersFlow",
-  "version": "0.4.0",
-  "description": "Multi-model adversarial consensus engine for verifying AI outputs across regulated industries.",
+  "version": "0.5.0",
+  "description": "MCP server for the hosted EthersFlow adversarial AI review and runtime agent action verification platform.",
   "author": "EthersFlow",
   "homepage": "https://www.ethersflow.com",
   "repository": { "type": "git", "url": "https://github.com/Ethersflow/EthersFlow.git" },

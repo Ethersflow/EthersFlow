@@ -1,6 +1,6 @@
 # EthersFlow Python SDK
 
-Official Python client and LangChain integration wrapper for **EthersFlow** — the multi-model trust layer that verifies AI outputs and agent action directives through adversarial consensus before execution.
+Official Python client and LangChain integration wrapper for the hosted **EthersFlow** adversarial AI review and runtime agent action verification platform.
 
 ## Installation
 

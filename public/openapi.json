@@ -1,9 +1,9 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "EthersFlow Autonomous Agent Trust & Consensus API",
-    "description": "Enterprise-grade multi-model federated adversarial consensus and agent action verification engine (v0.4.0 Provably Independent Council). Drop-in compatible with standard OpenAI and Anthropic SDKs.",
-    "version": "0.4.0",
+    "title": "EthersFlow Adversarial AI Review & Agent Action Verification API",
+    "description": "Hosted multi-model adversarial AI review and runtime agent action verification platform (v0.5.0 Provably Independent Council). Drop-in compatible with standard OpenAI and Anthropic SDKs.",
+    "version": "0.5.0",
     "contact": {
       "name": "EthersFlow Developer Support",
       "email": "security@ethersflow.com",
