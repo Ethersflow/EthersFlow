@@ -26,6 +26,7 @@ jobs:
           llms-install.md
           package.json
           scripts/auth_smoke_test.mjs
+          scripts/migrate_api_keys_hash.mjs
           server.json
           server.mjs
           smithery.yaml
@@ -36,6 +37,7 @@ jobs:
           mcp-server/manifest.json
           mcp-server/package.json
           mcp-server/server.json
+          mcp-server/telemetry.js
           postman/ethersflow.postman_collection.json
           postman/ethersflow.postman_environment.json
           public/EthersFlow Logo - Edited.png

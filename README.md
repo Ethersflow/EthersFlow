@@ -717,8 +717,9 @@ Results below are from the published external verification battery (R79), re-ver
 
 ## Anonymous Telemetry
 
-`@ethersflow/mcp-server` sends a single anonymous install ping per package version and at most one anonymous daily heartbeat ping to `https://api.ethersflow.com/v1/telemetry/ping` so we can understand which package versions, Node.js runtimes, operating systems, and MCP clients are active.
+The MCP server sends one anonymous ping when it first runs and once a day after that. It contains a random ID, the version, your OS, and which MCP client you use. No account, no IP, no files, no project data. Turn it off with `ETHERSFLOW_TELEMETRY=0`.
 
+- **Endpoint**: `POST https://www.ethersflow.com/v1/telemetry/ping` (`1500 ms` timeout, zero retries, silent offline).
 - **What is sent**: a locally generated random UUIDv4 (`~/.ethersflow/install-id`, mode `0600`), package version, Node.js version, OS platform/arch, MCP client name/version, a `ci` boolean, and whether an API key environment variable is set (`true`/`false` only).
 - **What is never sent**: hostnames, usernames, file paths, working directories, API keys, prompts, actions, or IP addresses (IPs are never stored).
 - **How to disable**: set `ETHERSFLOW_TELEMETRY=0`, set `DO_NOT_TRACK=1`, or create `~/.ethersflow/no-telemetry` (`ETHERSFLOW_CONFIG_DIR` is honored). When disabled, zero files are written and zero telemetry requests are made.

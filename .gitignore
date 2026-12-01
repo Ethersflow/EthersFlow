@@ -50,6 +50,11 @@
 !/postman
 !/postman/**
 
+# Key-storage hardening migration utility
+!/scripts
+/scripts/*
+!/scripts/migrate_api_keys_hash.mjs
+
 # Explicit safeguard against any sensitive or proprietary files
 .env
 *.pem

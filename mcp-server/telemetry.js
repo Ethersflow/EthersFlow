@@ -19,7 +19,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 
 const UUID_V4_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const DEFAULT_TELEMETRY_ENDPOINT = "https://api.ethersflow.com/v1/telemetry/ping";
+const DEFAULT_TELEMETRY_ENDPOINT = "https://www.ethersflow.com/v1/telemetry/ping";
 const TELEMETRY_TIMEOUT_MS = 1500;
 
 const KNOWN_CI_VARS = [
