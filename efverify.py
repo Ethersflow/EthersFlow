@@ -122,10 +122,12 @@ def decode_b64url(s: str) -> bytes:
 # ETHERSFLOW VERIFIER CLIENT CLASS
 # ============================================================================
 class EthersFlowVerifier:
-    def __init__(self, base_url: str = DEFAULT_BASE_URL, api_key: str = DEFAULT_API_KEY):
+    def __init__(self, base_url: str = DEFAULT_BASE_URL, api_key: str = DEFAULT_API_KEY, history_file: Optional[str] = None):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
+        self.history_file = history_file or os.getenv("ETHERSFLOW_JWKS_HISTORY_FILE") or None
         self._jwks_cache: Optional[Dict[str, Any]] = None
+        self._history_cache: Optional[Dict[str, Any]] = None
 
     def _http_get(self, path: str) -> Dict[str, Any]:
         url = f"{self.base_url}{path}"
@@ -158,30 +160,104 @@ class EthersFlowVerifier:
             self._jwks_cache = self._http_get("/.well-known/jwks.json")
         return self._jwks_cache
 
+    def get_jwks_history(self, refresh: bool = False) -> Optional[Dict[str, Any]]:
+        if not self._history_cache or refresh:
+            if self.history_file and os.path.isfile(self.history_file):
+                with open(self.history_file, "r", encoding="utf-8") as f:
+                    self._history_cache = json.load(f)
+            else:
+                try:
+                    self._history_cache = self._http_get("/.well-known/jwks-history.json")
+                except Exception:
+                    return None
+        return self._history_cache
+
     def get_attestation_manifest(self) -> Dict[str, Any]:
         return self._http_get("/.well-known/attestation.json")
 
-    def get_public_key_bytes(self, kid: Optional[str] = None) -> Tuple[str, bytes]:
-        jwks = self.get_jwks()
-        keys = jwks.get("keys", [])
-        if not keys:
-            raise ValueError("No keys found in JWKS endpoint")
-        matched_key = None
-        if kid:
-            for k in keys:
-                if k.get("kid") == kid:
-                    matched_key = k
-                    break
-        if not matched_key:
-            matched_key = keys[0]
+    def _extract_key_bytes(self, key_obj: Dict[str, Any]) -> Optional[bytes]:
+        if key_obj.get("x"):
+            return decode_b64url(key_obj["x"])
+        if key_obj.get("public_key_hex"):
+            return bytes.fromhex(key_obj["public_key_hex"])
+        return None
 
-        resolved_kid = matched_key.get("kid", "ef_attest_v5")
-        if "x" in matched_key:
-            pub_bytes = decode_b64url(matched_key["x"])
-        elif "public_key_hex" in matched_key:
-            pub_bytes = bytes.fromhex(matched_key["public_key_hex"])
-        else:
-            raise ValueError(f"Unable to parse public key bytes for {resolved_kid}")
+    def _all_known_keys(self) -> List[Dict[str, Any]]:
+        """Collects keys from jwks-history.json (active + retired + revoked) and jwks.json."""
+        keys: List[Dict[str, Any]] = []
+        history = self.get_jwks_history()
+        if history and isinstance(history.get("keys"), list):
+            keys.extend(history["keys"])
+        if not keys:
+            jwks = self.get_jwks()
+            keys.extend(jwks.get("keys", []))
+        return keys
+
+    def resolve_public_key(self, att: Dict[str, Any]) -> Tuple[str, bytes, Dict[str, Any]]:
+        """
+        Resolves the Ed25519 public key for a receipt using the JWKS v2 §5 resolution order:
+          1. signing_key_fingerprint (exact SHA-256 of raw 32-byte key)
+          2. kid / key_id
+          3. inline public_key_hex / public_key_base64url embedded in the receipt
+        """
+        keys = self._all_known_keys()
+        fp = (att.get("signing_key_fingerprint") or "").strip().lower() or None
+        kid = (att.get("key_id") or att.get("kid") or "").strip() or None
+
+        # 1. Resolve by signing_key_fingerprint (immune to kid ambiguity)
+        if fp:
+            for k in keys:
+                k_fp = (k.get("fingerprint_sha256") or "").strip().lower()
+                if k_fp and k_fp == fp:
+                    if k.get("key_state") == "revoked":
+                        raise ValueError(f"Signing key {k.get('kid')} ({fp}) is revoked")
+                    pub_bytes = self._extract_key_bytes(k)
+                    if not pub_bytes:
+                        raise ValueError(f"Signing key {k.get('kid')} ({fp}) has no retained public key material")
+                    return k.get("kid", kid or "unknown"), pub_bytes, {
+                        "matched_by": "signing_key_fingerprint",
+                        "key_state": k.get("key_state", "unknown"),
+                        "fingerprint_sha256": k_fp
+                    }
+
+        # 2. Resolve by kid
+        if kid:
+            matches = [k for k in keys if k.get("kid") == kid or kid in (k.get("aliases") or [])]
+            if len(matches) == 1:
+                k = matches[0]
+                if k.get("key_state") == "revoked":
+                    raise ValueError(f"Signing key {kid} is revoked ({k.get('revocation_reason') or 'REVOKED'})")
+                pub_bytes = self._extract_key_bytes(k)
+                if not pub_bytes:
+                    raise ValueError(f"Signing key {kid} material was not retained")
+                return k.get("kid", kid), pub_bytes, {
+                    "matched_by": "kid",
+                    "key_state": k.get("key_state", "unknown"),
+                    "fingerprint_sha256": k.get("fingerprint_sha256") or hashlib.sha256(pub_bytes).hexdigest()
+                }
+            elif len(matches) > 1:
+                raise ValueError(f"Ambiguous kid '{kid}' matches multiple keys; signing_key_fingerprint required")
+
+        # 3. Fallback to inline receipt public key (when history/JWKS does not contain the key)
+        if att.get("public_key_hex"):
+            pub_bytes = bytes.fromhex(att["public_key_hex"])
+            return kid or "inline", pub_bytes, {
+                "matched_by": "receipt_inline_public_key",
+                "key_state": "unverified_inline",
+                "fingerprint_sha256": hashlib.sha256(pub_bytes).hexdigest()
+            }
+        if att.get("public_key_base64url"):
+            pub_bytes = decode_b64url(att["public_key_base64url"])
+            return kid or "inline", pub_bytes, {
+                "matched_by": "receipt_inline_public_key",
+                "key_state": "unverified_inline",
+                "fingerprint_sha256": hashlib.sha256(pub_bytes).hexdigest()
+            }
+
+        raise ValueError(f"Unable to resolve signing key (fingerprint={fp}, kid={kid})")
+
+    def get_public_key_bytes(self, kid: Optional[str] = None) -> Tuple[str, bytes]:
+        resolved_kid, pub_bytes, _meta = self.resolve_public_key({"key_id": kid})
         return resolved_kid, pub_bytes
 
     def verify_action(
@@ -209,8 +285,8 @@ class EthersFlowVerifier:
          reviewerAgreement, riskIndex, evidenceStatus, groundingStatus, reasonCodes,
          approvalBlocked, timestamp, version)
         
-        Performs local Ed25519 signature verification against public keys from /.well-known/jwks.json
-        with zero circular server calls.
+        Performs local Ed25519 signature verification against /.well-known/jwks-history.json
+        (and /.well-known/jwks.json) using resolution order: signing_key_fingerprint -> kid -> receipt public_key.
         """
         att = verdict_data.get("attestation") or verdict_data.get("receipt", {}).get("attestation") or verdict_data.get("receipt") or {}
         canonical_payload = verdict_data.get("canonical_payload") or att.get("canonical_payload")
@@ -297,10 +373,9 @@ class EthersFlowVerifier:
                 "mismatches": mismatches
             }
 
-        # Local RFC 8032 Ed25519 Verification against JWKS
-        kid = att.get("key_id") or "ef_attest_v5"
+        # Local RFC 8032 Ed25519 Verification against JWKS v2 Key History
         try:
-            resolved_kid, pub_bytes = self.get_public_key_bytes(kid)
+            resolved_kid, pub_bytes, key_meta = self.resolve_public_key(att)
             sig_bytes = bytes.fromhex(signature)
             msg_bytes = canonical_payload.encode("utf-8")
             is_valid_ed25519 = ed25519_verify(pub_bytes, sig_bytes, msg_bytes)
@@ -310,9 +385,12 @@ class EthersFlowVerifier:
                     "verified": True,
                     "local_verification": True,
                     "key_id": resolved_kid,
+                    "key_state": key_meta.get("key_state"),
+                    "matched_by": key_meta.get("matched_by"),
+                    "signing_key_fingerprint": key_meta.get("fingerprint_sha256"),
                     "algorithm": "Ed25519-EdDSA",
                     "attestation_status": "VERIFIED_ED25519_SIG",
-                    "canonical_payload": canonicalPayload if 'canonicalPayload' in locals() else canonical_payload,
+                    "canonical_payload": canonical_payload,
                     "payload_hash": sha256_hex(canonical_payload)
                 }
             elif local_only:
@@ -320,6 +398,8 @@ class EthersFlowVerifier:
                     "verified": False,
                     "local_verification": True,
                     "key_id": resolved_kid,
+                    "key_state": key_meta.get("key_state"),
+                    "matched_by": key_meta.get("matched_by"),
                     "attestation_status": "INVALID_ED25519_SIG",
                     "error": "SIGNATURE_VERIFICATION_FAILED",
                     "message": f"Local RFC 8032 Ed25519 signature verification failed for key {resolved_kid}"
@@ -345,7 +425,7 @@ class EthersFlowVerifier:
         res = self.verify_verdict(data, local_only=True)
         if res.get("verified") is True:
             print(f"✓ PASS: Verdict signature and all bound fields VERIFIED locally offline for {filepath}")
-            print(f"  Key ID: {res.get('key_id')} | Algorithm: {res.get('algorithm')} | Status: {res.get('attestation_status')}")
+            print(f"  Key ID: {res.get('key_id')} ({res.get('key_state')}) | Matched By: {res.get('matched_by')} | Fingerprint: {res.get('signing_key_fingerprint')}")
             return True
         else:
             print(f"✗ FAIL: Verdict verification FAILED for {filepath}!")
