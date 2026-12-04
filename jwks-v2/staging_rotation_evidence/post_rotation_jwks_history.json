@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-04T18:39:52.534Z",
+  "keys": [
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "alg": "Ed25519",
+      "use": "sig",
+      "kid": "ef_attest_v3",
+      "aliases": [],
+      "x": null,
+      "public_key_hex": null,
+      "fingerprint_sha256": null,
+      "attestation_version": "3.0",
+      "key_state": "retired",
+      "created_at": "2026-10-05T08:31:00.000Z",
+      "created_at_precision": "upper_bound",
+      "created_at_source": "qa_record",
+      "retired_at": "2026-10-09T03:32:53.282Z",
+      "revocation_reason": null,
+      "note": "Serving prod 0.2.14 @ f468790. Public bytes were not captured before the key left the endpoint; they are not in the QA record and are not reconstructed here.",
+      "evidence": [
+        "QA record 2026-10-05: prod 0.2.14 @ f468790 served attestation ef_attest_v3."
+      ]
+    },
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "alg": "Ed25519",
+      "use": "sig",
+      "kid": "ef_attest_v4",
+      "aliases": [],
+      "x": null,
+      "public_key_hex": null,
+      "fingerprint_sha256": null,
+      "attestation_version": "3.0",
+      "key_state": "revoked",
+      "created_at": "2026-10-09T03:32:53.282Z",
+      "created_at_precision": "exact",
+      "created_at_source": "deploy_log",
+      "retired_at": "2026-11-03T20:30:00.000Z",
+      "revocation_reason": "KID_MATERIAL_REUSE",
+      "note": "One kid covered three distinct key materials within hours on 2026-10-09. The materials were not retained, so receipts from this epoch cannot be verified and are documented as such rather than excluded.",
+      "evidence": [
+        "QA record 2026-10-09: first v4 epoch deployment at 03:32:53.282Z.",
+        "QA record 2026-10-09: two further materials observed under the same kid within the following two hours."
+      ]
+    },
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "alg": "Ed25519",
+      "use": "sig",
+      "kid": "ef_attest_v5",
+      "aliases": [],
+      "x": "elDQjV6Q0_wvMGraA1evxXjr2heClWQ2w4cX6ylB5oM",
+      "public_key_hex": "7a50d08d5e90d3fc2f306ada0357afc578ebda1782956436c38717eb2941e683",
+      "fingerprint_sha256": "8ae02a953f2d5e248af47a3cbcb023be4a05fe013e144f36c0521dbe9d34acd6",
+      "attestation_version": "4.0",
+      "key_state": "retired",
+      "created_at": "2026-11-03T00:00:00.000Z",
+      "created_at_precision": "upper_bound",
+      "created_at_source": "qa_record",
+      "retired_at": "2026-12-04T18:39:52.534Z",
+      "revocation_reason": null,
+      "note": "Public bytes unchanged from first observation (2026-11-03) through last observation (2026-12-03). Signing key for all 4,300 R90 receipts.",
+      "evidence": [
+        "Release verification 2026-11-03T20:30Z: 0.3.0 @ ethersflow-00102-z5r published ef_attest_v5 with these bytes.",
+        "GET /.well-known/jwks.json 2026-12-02: same kid, same x.",
+        "GET /.well-known/jwks.json 2026-12-03: same kid, same x."
+      ]
+    },
+    {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "alg": "Ed25519",
+      "use": "sig",
+      "kid": "ef_attest_v6_staging",
+      "aliases": [],
+      "x": "PYBMy59w9Iw6pPsgNRSrbNOecYgVe7_-eG-4vU-wqho",
+      "public_key_hex": "3d804ccb9f70f48c3aa4fb203514ab6cd39e7188157bbffe786fb8bd4fb0aa1a",
+      "fingerprint_sha256": "e48f4eab162ddb7542d97ac28baf3b38720eabcdb669c7007238e84f1bcc3863",
+      "attestation_version": "4.0",
+      "key_state": "active",
+      "created_at": "2026-12-04T18:39:52.534Z",
+      "created_at_precision": "exact",
+      "created_at_source": "platform_record",
+      "retired_at": null,
+      "revocation_reason": null,
+      "note": "Staging rotation rehearsal (C6 / G10): ef_attest_v5 retired with material preserved; ef_attest_v6_staging activated.",
+      "evidence": [
+        "Platform key rotation 2026-12-04T18:39:52.534Z: ef_attest_v6_staging created and written to store prior to signing."
+      ]
+    }
+  ],
+  "gaps": [
+    {
+      "kid": "ef_attest_v4",
+      "issue": "MULTIPLE_MATERIALS_UNDER_ONE_KID",
+      "window_start": "2026-10-09T03:00:00.000Z",
+      "window_end": "2026-10-09T05:03:00.000Z",
+      "window_precision": "approximate",
+      "impact": "Receipts issued in this window are unverifiable. Key material was not retained.",
+      "resolution": "Fixed at source: key material is now derived from a fixed deploy-env seed, so one kid cannot cover two materials. Historical receipts are documented, not re-signed.",
+      "evidence": [
+        "QA record 2026-10-09: three materials observed under ef_attest_v4 within two hours."
+      ]
+    },
+    {
+      "kid": "ef_attest_v3",
+      "issue": "MATERIAL_NOT_RETAINED",
+      "window_start": null,
+      "window_end": "2026-10-09T03:32:53.282Z",
+      "window_precision": "upper_bound",
+      "impact": "Receipts from the v3 epoch cannot be verified from our own record. None are cited in current public claims.",
+      "resolution": "Documented. Going forward key material is written to the store before the gateway signs with it, so this cannot recur.",
+      "evidence": [
+        "QA record 2026-10-05 to 2026-10-09: v3 epoch."
+      ]
+    }
+  ],
+  "withheld_claims": [
+    {
+      "claim": "ef_attest_v4 key material 16eb699e…0999 (full hex deliberately not reproduced here)",
+      "status": "withheld",
+      "reason": "Appeared in the 2 December draft of this spec. No capture in the current QA record set re-establishes those bytes, so it is not published as key material. Attach the capture and it can be promoted to the v4 entry.",
+      "internal_reference": "held in QA working notes, not in this document"
+    }
+  ],
+  "digest": "sha256:bec8d86802cd873e9f4fd20c2f61321b8ec03d1ff5b71b5de525229914ae874c"
+}

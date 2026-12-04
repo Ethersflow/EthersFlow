@@ -195,7 +195,7 @@ class EthersFlowVerifier:
 
     def resolve_public_key(self, att: Dict[str, Any]) -> Tuple[str, bytes, Dict[str, Any]]:
         """
-        Resolves the Ed25519 public key for a receipt using the JWKS v2 §5 resolution order:
+        Resolves the Ed25519 public key for a receipt using the JWKS v2 §5 & §13.2 order:
           1. signing_key_fingerprint (exact SHA-256 of raw 32-byte key)
           2. kid / key_id
           3. inline public_key_hex / public_key_base64url embedded in the receipt
@@ -210,15 +210,16 @@ class EthersFlowVerifier:
                 k_fp = (k.get("fingerprint_sha256") or "").strip().lower()
                 if k_fp and k_fp == fp:
                     if k.get("key_state") == "revoked":
-                        raise ValueError(f"Signing key {k.get('kid')} ({fp}) is revoked")
+                        raise ValueError("KEY_REVOKED")
                     pub_bytes = self._extract_key_bytes(k)
                     if not pub_bytes:
-                        raise ValueError(f"Signing key {k.get('kid')} ({fp}) has no retained public key material")
+                        raise ValueError("KEY_MATERIAL_UNAVAILABLE")
                     return k.get("kid", kid or "unknown"), pub_bytes, {
                         "matched_by": "signing_key_fingerprint",
                         "key_state": k.get("key_state", "unknown"),
                         "fingerprint_sha256": k_fp
                     }
+            raise ValueError("UNKNOWN_SIGNING_KEY_FINGERPRINT")
 
         # 2. Resolve by kid
         if kid:
@@ -226,19 +227,20 @@ class EthersFlowVerifier:
             if len(matches) == 1:
                 k = matches[0]
                 if k.get("key_state") == "revoked":
-                    raise ValueError(f"Signing key {kid} is revoked ({k.get('revocation_reason') or 'REVOKED'})")
+                    raise ValueError("KEY_REVOKED")
                 pub_bytes = self._extract_key_bytes(k)
                 if not pub_bytes:
-                    raise ValueError(f"Signing key {kid} material was not retained")
+                    raise ValueError("KEY_MATERIAL_UNAVAILABLE")
                 return k.get("kid", kid), pub_bytes, {
                     "matched_by": "kid",
                     "key_state": k.get("key_state", "unknown"),
                     "fingerprint_sha256": k.get("fingerprint_sha256") or hashlib.sha256(pub_bytes).hexdigest()
                 }
             elif len(matches) > 1:
-                raise ValueError(f"Ambiguous kid '{kid}' matches multiple keys; signing_key_fingerprint required")
+                raise ValueError("AMBIGUOUS_KEY")
+            raise ValueError("UNKNOWN_KEY")
 
-        # 3. Fallback to inline receipt public key (when history/JWKS does not contain the key)
+        # 3. Fallback to inline receipt public key (when neither fingerprint nor kid is supplied)
         if att.get("public_key_hex"):
             pub_bytes = bytes.fromhex(att["public_key_hex"])
             return kid or "inline", pub_bytes, {
@@ -254,7 +256,7 @@ class EthersFlowVerifier:
                 "fingerprint_sha256": hashlib.sha256(pub_bytes).hexdigest()
             }
 
-        raise ValueError(f"Unable to resolve signing key (fingerprint={fp}, kid={kid})")
+        raise ValueError("UNKNOWN_KEY")
 
     def get_public_key_bytes(self, kid: Optional[str] = None) -> Tuple[str, bytes]:
         resolved_kid, pub_bytes, _meta = self.resolve_public_key({"key_id": kid})
@@ -280,23 +282,31 @@ class EthersFlowVerifier:
     def verify_verdict(self, verdict_data: Dict[str, Any], raw_action: Optional[str] = None, local_only: bool = True) -> Dict[str, Any]:
         """
         Validates EthersFlow Decision Verdict & Cryptographic Receipt.
-        Enforces canonical v4 / v3 delimited payload binding:
-        (requestId, actionHash, policyId, verdict, actionEligible, consensusScore,
-         reviewerAgreement, riskIndex, evidenceStatus, groundingStatus, reasonCodes,
-         approvalBlocked, timestamp, version)
-        
-        Performs local Ed25519 signature verification against /.well-known/jwks-history.json
-        (and /.well-known/jwks.json) using resolution order: signing_key_fingerprint -> kid -> receipt public_key.
+        Precedence (§13.1): structure -> declared payload_hash -> bound fields -> key resolution -> Ed25519 signature.
         """
         att = verdict_data.get("attestation") or verdict_data.get("receipt", {}).get("attestation") or verdict_data.get("receipt") or {}
         canonical_payload = verdict_data.get("canonical_payload") or att.get("canonical_payload")
         signature = verdict_data.get("signature") or att.get("signature")
 
-        if not canonical_payload or not signature:
+        if not isinstance(canonical_payload, str) or not canonical_payload or not signature:
             return {
                 "verified": False,
-                "error": "MISSING_ATTESTATION",
+                "error": "MALFORMED_RECEIPT",
                 "message": "Missing canonical_payload or signature in verdict object."
+            }
+
+        # §13.1 C1: Declared payload_hash must match sha256(canonical_payload) before key resolution/signature
+        computed_payload_hash = sha256_hex(canonical_payload)
+        declared_payload_hash = att.get("payload_hash")
+        if declared_payload_hash is not None and declared_payload_hash != computed_payload_hash:
+            return {
+                "verified": False,
+                "tampered": True,
+                "attestation_status": "PAYLOAD_HASH_MISMATCH",
+                "error": "PAYLOAD_HASH_MISMATCH",
+                "payload_hash": computed_payload_hash,
+                "declared_payload_hash": declared_payload_hash,
+                "message": f"Declared payload_hash ({declared_payload_hash}) does not match sha256(canonical_payload) ({computed_payload_hash})."
             }
 
         mismatches = []
@@ -381,17 +391,19 @@ class EthersFlowVerifier:
             is_valid_ed25519 = ed25519_verify(pub_bytes, sig_bytes, msg_bytes)
 
             if is_valid_ed25519:
+                ver_status = "VERIFIED_RETIRED_KEY" if key_meta.get("key_state") == "retired" else "VERIFIED_ED25519_SIG"
                 return {
                     "verified": True,
+                    "error": None,
                     "local_verification": True,
                     "key_id": resolved_kid,
                     "key_state": key_meta.get("key_state"),
                     "matched_by": key_meta.get("matched_by"),
                     "signing_key_fingerprint": key_meta.get("fingerprint_sha256"),
                     "algorithm": "Ed25519-EdDSA",
-                    "attestation_status": "VERIFIED_ED25519_SIG",
+                    "attestation_status": ver_status,
                     "canonical_payload": canonical_payload,
-                    "payload_hash": sha256_hex(canonical_payload)
+                    "payload_hash": computed_payload_hash
                 }
             elif local_only:
                 return {
@@ -400,9 +412,24 @@ class EthersFlowVerifier:
                     "key_id": resolved_kid,
                     "key_state": key_meta.get("key_state"),
                     "matched_by": key_meta.get("matched_by"),
-                    "attestation_status": "INVALID_ED25519_SIG",
-                    "error": "SIGNATURE_VERIFICATION_FAILED",
+                    "attestation_status": "SIGNATURE_INVALID",
+                    "error": "SIGNATURE_INVALID",
                     "message": f"Local RFC 8032 Ed25519 signature verification failed for key {resolved_kid}"
+                }
+        except ValueError as ve:
+            code = str(ve)
+            known_codes = {
+                "UNKNOWN_SIGNING_KEY_FINGERPRINT",
+                "AMBIGUOUS_KEY",
+                "KEY_REVOKED",
+                "KEY_MATERIAL_UNAVAILABLE",
+                "UNKNOWN_KEY"
+            }
+            if local_only:
+                return {
+                    "verified": False,
+                    "error": code if code in known_codes else "SIGNATURE_INVALID",
+                    "message": f"Verification failed: {code}"
                 }
         except Exception as e:
             if local_only:
@@ -425,12 +452,12 @@ class EthersFlowVerifier:
         res = self.verify_verdict(data, local_only=True)
         if res.get("verified") is True:
             print(f"✓ PASS: Verdict signature and all bound fields VERIFIED locally offline for {filepath}")
-            print(f"  Key ID: {res.get('key_id')} ({res.get('key_state')}) | Matched By: {res.get('matched_by')} | Fingerprint: {res.get('signing_key_fingerprint')}")
+            print(f"  Status: {res.get('attestation_status')} | Key ID: {res.get('key_id')} ({res.get('key_state')}) | Matched By: {res.get('matched_by')} | Fingerprint: {res.get('signing_key_fingerprint')}")
             return True
         else:
             print(f"✗ FAIL: Verdict verification FAILED for {filepath}!")
             if res.get("tampered"):
-                print(f"  Reason: TAMPERING DETECTED: {res.get('message')}")
+                print(f"  Reason: TAMPERING DETECTED ({res.get('error')}): {res.get('message')}")
             else:
                 print(f"  Reason: {res.get('error') or res.get('message') or res}")
             return False

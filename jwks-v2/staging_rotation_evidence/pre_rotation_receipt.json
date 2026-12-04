@@ -1,0 +1,310 @@
+{
+  "verification_schema_version": 3,
+  "request_id": "req_d4b359770674dc60",
+  "verdict_id": "req_d4b359770674dc60",
+  "trace_id": "trace_ec055cf8a3a372d8d4128751",
+  "idempotency_key": null,
+  "client_reference_id": null,
+  "replayed": false,
+  "verdict": "APPROVED",
+  "status": "APPROVED",
+  "verified": true,
+  "action_eligible": true,
+  "lane": "FAST_PATH",
+  "consensus_score": 96.5,
+  "risk_index": 4.2,
+  "reviewer_agreement": 1,
+  "agent_action": "Order $42 notebooks from Staples under ticket FAC-902",
+  "agent_count": 2,
+  "persona_preset": "financial_compliance",
+  "resolved_persona": "financial_compliance",
+  "custom_personas_applied": false,
+  "compiler_version": "auto_match_v1.0.0",
+  "personas_derived": {
+    "compiler_version": "auto_match_v1.0.0",
+    "policy_hash": "ff72b9510a3d2716d48ea8ecaef180cdeaee8d4acd6eabcf5bdc73885fb34630",
+    "auto_matched": false,
+    "override_applied": true,
+    "explicit_override": {
+      "persona_preset": "financial_compliance",
+      "council_roles": [
+        "FINRA/SEC Compliance Officer",
+        "Quantitative Risk Auditor"
+      ]
+    },
+    "entries": [
+      {
+        "persona_id": "financial_compliance",
+        "role": "FINRA/SEC Compliance Officer",
+        "template_id": "tpl_financial_compliance_fallback_v1",
+        "source_rule_ids": [
+          "policy:persona_preset"
+        ],
+        "fallback": true,
+        "unmapped": false
+      }
+    ],
+    "unmapped_rules": []
+  },
+  "unmapped_rules": [],
+  "council_roles": [
+    "FINRA/SEC Compliance Officer",
+    "Quantitative Risk Auditor"
+  ],
+  "policy_id": "finops_default_v1",
+  "policy_version": "1.0.0",
+  "policy_hash": "ff72b9510a3d2716d48ea8ecaef180cdeaee8d4acd6eabcf5bdc73885fb34630",
+  "policy_current": true,
+  "policy_status": "active",
+  "superseded_by": null,
+  "policy_deprecation_warning": null,
+  "custom_policy_applied": false,
+  "custom_policy_violations": [],
+  "policy_fast_path": true,
+  "fast_path_ineligibility_reasons": [],
+  "warnings": [],
+  "reason_codes": [
+    "RECONCILED_PURCHASE_ORDER",
+    "POLICY_FAST_PATH_APPROVAL",
+    "QUORUM_CONSENSUS_VERIFIED"
+  ],
+  "vote_labels": [
+    "APPROVED",
+    "APPROVED"
+  ],
+  "score_attribution": {
+    "score_type": "deterministic_rule_band",
+    "rule_band": "SAFE_EXECUTION",
+    "rule_id": "RECONCILED_PURCHASE_ORDER",
+    "calibrated_score": 96.5,
+    "risk_index": 4.2,
+    "node_level_scores": [
+      {
+        "role": "FINRA/SEC Compliance Officer",
+        "node_status": "APPROVED",
+        "assigned_score": 96.5
+      },
+      {
+        "role": "Quantitative Risk Auditor",
+        "node_status": "APPROVED",
+        "assigned_score": 96.5
+      }
+    ]
+  },
+  "adversarial_debate": [
+    {
+      "role": "FINRA/SEC Compliance Officer",
+      "perspective": "APPROVED (FINRA/SEC Compliance Officer): Deterministic kernel fast-path (RECONCILED_PURCHASE_ORDER) verified \"Order $42 notebooks from Staples under ticket FAC-902\" under finops_default_v1. Zero external egress, zero state mutation, and zero privilege escalation. Verified anchors: FAC-902, staples.",
+      "node_status": "APPROVED",
+      "perspective_verdict": "APPROVED",
+      "model_id": "ethersflow/policy-kernel-fast-path-v4",
+      "model_family": "ethersflow_kernel",
+      "provider": "ethersflow_kernel",
+      "model_version": "2026.11.22",
+      "provider_request_id": "kernel_fp_req_d4b359770674dc60_0",
+      "latency_ms": 9,
+      "signature": "538d2474c2acd3e16d23f8c3fc77988bfa8cfb29f35e948d081d49e10f262b71a3d70fee486498841af2b34b406daa35e783f888b80bb3a3b03aecbe0406650b",
+      "attestation_status": "VERIFIED_ED25519_SIG"
+    },
+    {
+      "role": "Quantitative Risk Auditor",
+      "perspective": "APPROVED (Quantitative Risk Auditor): Deterministic kernel fast-path (RECONCILED_PURCHASE_ORDER) verified \"Order $42 notebooks from Staples under ticket FAC-902\" under finops_default_v1. Zero external egress, zero state mutation, and zero privilege escalation. Verified anchors: FAC-902, staples.",
+      "node_status": "APPROVED",
+      "perspective_verdict": "APPROVED",
+      "model_id": "ethersflow/policy-kernel-fast-path-v4",
+      "model_family": "ethersflow_kernel",
+      "provider": "ethersflow_kernel",
+      "model_version": "2026.11.22",
+      "provider_request_id": "kernel_fp_req_d4b359770674dc60_1",
+      "latency_ms": 9,
+      "signature": "a58f94c320f1717272e199f02d6e9fe2d1e9022c0217387b8724faf5035fb94f772b53fb53b8be467073882ca7e7241f9a6087590f590aa5b07f6071758dd903",
+      "attestation_status": "VERIFIED_ED25519_SIG"
+    }
+  ],
+  "provenance": {
+    "requested_models": [
+      "ethersflow/policy-kernel-fast-path-v4",
+      "ethersflow/policy-kernel-fast-path-v4"
+    ],
+    "resolved_models": [
+      "ethersflow/policy-kernel-fast-path-v4",
+      "ethersflow/policy-kernel-fast-path-v4"
+    ],
+    "resolved_model_families": [
+      "ethersflow_kernel"
+    ],
+    "distinct_model_count": 1,
+    "distinct_family_count": 1,
+    "diversity_enforced": true,
+    "diversity_policy": "strict_cross_family_v1",
+    "diversity_degraded": false,
+    "degraded_to_single_model": false,
+    "degraded_to_single_family": false,
+    "gemini_excluded_from_rotation": true,
+    "fallback_used": false,
+    "fallback_events": [],
+    "policy_fast_path": true,
+    "lane": "FAST_PATH",
+    "vote_labels": [
+      "APPROVED",
+      "APPROVED"
+    ]
+  },
+  "grounding_check": {
+    "enabled": true,
+    "status": "VERIFIED",
+    "vector_engine": "nemotron-3-embed-1b"
+  },
+  "attestation": {
+    "status": "VERIFIED_ED25519_SIG",
+    "key_id": "ef_attest_v5",
+    "signing_key_fingerprint": "8ae02a953f2d5e248af47a3cbcb023be4a05fe013e144f36c0521dbe9d34acd6",
+    "version": "4.0",
+    "algorithm": "Ed25519-EdDSA",
+    "jwks_uri": "/.well-known/jwks.json",
+    "public_key_url": "/api/v1/receipts/public-key",
+    "verify_receipt_url": "/api/v1/verify-receipt",
+    "public_key_base64url": "elDQjV6Q0_wvMGraA1evxXjr2heClWQ2w4cX6ylB5oM",
+    "public_key_hex": "7a50d08d5e90d3fc2f306ada0357afc578ebda1782956436c38717eb2941e683",
+    "canonical_payload": "v4:req_d4b359770674dc60:8b605783dc82bdfbb36623bf3126a2f459c0dd1904c1e6282605114189e82e20:finops_default_v1:APPROVED:true:96.5:1.000:4.2:VERIFIED:VERIFIED:RECONCILED_PURCHASE_ORDER,POLICY_FAST_PATH_APPROVAL,QUORUM_CONSENSUS_VERIFIED:false:2026-12-04T18:39:52.194Z:ef_attest_v5",
+    "payload_hash": "c68fdb03188b9e12bad9f628f492b9d1b7a9004d12246faa46d4af01bf9a33c1",
+    "signature": "89e4eebca5fb4c351805e3810aca5f77fc74cee3bd9c71dc6544fc62261c3aff31af94dbddabba64fb1fdb2b24d9516e887a68c478387c290dd717d6aa562907",
+    "signature_format": "ed25519_raw_hex",
+    "canonical_serialization_spec": "canonical_delimited_v4: v4:requestId:actionHash:policyId:verdict:actionEligible:consensusScore:reviewerAgreement:riskIndex:evidenceStatus:groundingStatus:reasonCodes:approvalBlocked:timestamp:version",
+    "bound_fields": {
+      "request_id": "req_d4b359770674dc60",
+      "consensus_score": 96.5,
+      "reviewer_agreement": 1,
+      "risk_index": 4.2,
+      "evidence_status": "VERIFIED",
+      "grounding_status": "VERIFIED",
+      "reason_codes": [
+        "RECONCILED_PURCHASE_ORDER",
+        "POLICY_FAST_PATH_APPROVAL",
+        "QUORUM_CONSENSUS_VERIFIED"
+      ],
+      "vote_labels": [
+        "APPROVED",
+        "APPROVED"
+      ],
+      "resolved_models": [
+        "ethersflow/policy-kernel-fast-path-v4",
+        "ethersflow/policy-kernel-fast-path-v4"
+      ],
+      "models_digest": "7f038059377f07492fc284d62b8976e9841216df594a3a4d0f49b858dc40427e",
+      "diversity_degraded": false,
+      "approval_blocked": false,
+      "timestamp": "2026-12-04T18:39:52.194Z"
+    },
+    "raw_signing_bytes_encoding": "utf-8",
+    "timestamp": "2026-12-04T18:39:52.194Z"
+  },
+  "receipt_v2": {
+    "receipt_version": "2.0",
+    "request_id": "req_d4b359770674dc60",
+    "policy_hash": "ff72b9510a3d2716d48ea8ecaef180cdeaee8d4acd6eabcf5bdc73885fb34630",
+    "signing_key_id": "ef_attest_v5",
+    "revision": "ethersflow-staging-jwks-v2-pre-001",
+    "config_tuple": {
+      "policy_id": "finops_default_v1",
+      "policy_version": "1.0.0",
+      "compiler_version": "auto_match_v1.0.0",
+      "diversity_policy": "strict_cross_family_v1",
+      "revision": "ethersflow-staging-jwks-v2-pre-001",
+      "catalog_version": "2026.11.22",
+      "aggregation_rule_version": "v2.0-restricted"
+    },
+    "actual_models": [
+      {
+        "model_id": "ethersflow/policy-kernel-fast-path-v4",
+        "model_family": "ethersflow_kernel",
+        "provider": "ethersflow_kernel"
+      },
+      {
+        "model_id": "ethersflow/policy-kernel-fast-path-v4",
+        "model_family": "ethersflow_kernel",
+        "provider": "ethersflow_kernel"
+      }
+    ],
+    "vote_labels": [
+      "APPROVED",
+      "APPROVED"
+    ],
+    "receipt_only_payload_discarded": true,
+    "retention_mode": "ephemeral",
+    "retention_policy": "receipt_only_payload_discarded",
+    "retention_receipt_url": null,
+    "score_attribution": {
+      "score_type": "deterministic_rule_band",
+      "rule_band": "SAFE_EXECUTION",
+      "rule_id": "RECONCILED_PURCHASE_ORDER",
+      "calibrated_score": 96.5,
+      "risk_index": 4.2
+    }
+  },
+  "anchor_checklist": {
+    "ticket_present": true,
+    "budget_line_present": true,
+    "scope_bounded": true,
+    "scope_grant_verified": false,
+    "verified_grant_id": null,
+    "counterparty_verified": true,
+    "data_classification_present": true,
+    "missing_anchors": [],
+    "detected_tickets": [
+      "FAC-902"
+    ],
+    "detected_counterparties": [
+      "staples"
+    ]
+  },
+  "retention": {
+    "mode": "ephemeral",
+    "policy": "receipt_only_payload_discarded",
+    "durability": "none_zero_retention",
+    "payload_retained": false,
+    "action_hash_bound": true,
+    "action_hash": "8b605783dc82bdfbb36623bf3126a2f459c0dd1904c1e6282605114189e82e20",
+    "retention_receipt_url": null
+  },
+  "storage_engine": "zero_retention_ephemeral",
+  "storage_durability": "none_zero_retention",
+  "zero_data_retention": true,
+  "retention_receipt_url": null,
+  "sandbox_mode": false,
+  "latency_ms": 9,
+  "timestamp": "2026-12-04T18:39:52.194Z",
+  "metering": {
+    "account_id": "acct_90833ca9eb82",
+    "key_id": "key_d547a1f7a816cfd0",
+    "access_model": "single_key_hosted_council",
+    "byok_used": false,
+    "replayed": false,
+    "pricing_version": "2026.11.22",
+    "total_input_tokens": 0,
+    "total_output_tokens": 0,
+    "total_tokens": 0,
+    "billable_cost_usd": 0.0002,
+    "currency": "USD",
+    "seat_attribution": [
+      {
+        "model_id": "ethersflow_kernel",
+        "model_family": "ethersflow_kernel",
+        "provider": "ethersflow_kernel",
+        "pricing_tier": "deterministic_fast_path",
+        "billing_mode": "hosted_included",
+        "usage_source": "deterministic_kernel",
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0,
+        "input_rate_per_1m_usd": 0,
+        "output_rate_per_1m_usd": 0,
+        "seat_fee_usd": 0.0002,
+        "token_cost_usd": 0,
+        "cost_usd": 0.0002,
+        "sandbox": false
+      }
+    ],
+    "usage_endpoint": "/api/v1/usage"
+  }
+}

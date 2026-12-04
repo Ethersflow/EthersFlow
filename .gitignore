@@ -18,6 +18,7 @@
 # Workflows
 !/.github
 !/.github/workflows
+!/.github/workflows/jwks-regression-guard.yml
 !/.github/workflows/publish.yml
 !/.github/workflows/repo-scope-guard.yml
 
@@ -54,10 +55,22 @@
 !/postman
 !/postman/**
 
-# Key-storage hardening migration utility
+# Key-storage hardening, JWKS v2 runtime helpers & regression guard
+!/lib
+/lib/*
+!/lib/gateway_v050.mjs
+!/lib/jwks_v2.mjs
+
+!/jwks-v2
+!/jwks-v2/**
+
 !/scripts
 /scripts/*
+!/scripts/auth_smoke_test.mjs
+!/scripts/jwks_regression_guard.mjs
 !/scripts/migrate_api_keys_hash.mjs
+!/scripts/rotate_attestation_key.mjs
+!/scripts/stamp_r90_bundle_history.mjs
 
 # Explicit safeguard against any sensitive or proprietary files
 .env

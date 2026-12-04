@@ -1,0 +1,58 @@
+name: JWKS v2 Regression Guard
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Target URL to check (leave empty to test local build)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  jwks-guard-ci:
+    name: JWKS v2 Guard (Build CI)
+    if: github.event_name != 'schedule' && inputs.base_url == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Run §13.7 JWKS v2 Regression Guard (Local Gateway)
+        run: node scripts/jwks_regression_guard.mjs
+
+  jwks-guard-production:
+    name: JWKS v2 Guard (Production)
+    if: github.event_name == 'schedule' || inputs.base_url != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run §13.7 JWKS v2 Regression Guard (Production)
+        run: |
+          TARGET="${{ inputs.base_url || 'https://www.ethersflow.com' }}"
+          node scripts/jwks_regression_guard.mjs --base-url "$TARGET"

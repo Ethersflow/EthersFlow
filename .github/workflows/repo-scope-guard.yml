@@ -16,6 +16,7 @@ jobs:
       - name: Enforce allowlist
         run: |
           cat > "$RUNNER_TEMP/allow.txt" <<'LIST'
+          .github/workflows/jwks-regression-guard.yml
           .github/workflows/publish.yml
           .github/workflows/repo-scope-guard.yml
           .env.example
@@ -23,10 +24,21 @@ jobs:
           LICENSE
           README.md
           efverify.py
+          jwks-v2/created_at_snapshot.json
+          jwks-v2/golden_receipt.json
+          jwks-v2/staging_rotation_evidence/post_rotation_jwks_history.json
+          jwks-v2/staging_rotation_evidence/post_rotation_jwks_history.sha256
+          jwks-v2/staging_rotation_evidence/pre_rotation_receipt.json
+          jwks-v2/staging_rotation_evidence/rehearsal_revisions.json
+          lib/gateway_v050.mjs
+          lib/jwks_v2.mjs
           llms-install.md
           package.json
           scripts/auth_smoke_test.mjs
+          scripts/jwks_regression_guard.mjs
           scripts/migrate_api_keys_hash.mjs
+          scripts/rotate_attestation_key.mjs
+          scripts/stamp_r90_bundle_history.mjs
           server.json
           server.mjs
           smithery.yaml
