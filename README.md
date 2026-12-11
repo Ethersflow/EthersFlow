@@ -159,6 +159,42 @@ flowchart TD
 
 ---
 
+### Why an action gate catches what a prompt filter misses
+
+Prompt injection is usually described as a content problem: poisoned text enters the context, the model is persuaded, bad text comes out. Filtering that text helps, and you should do it.
+
+But injection is dangerous for a different reason — it succeeds by producing a tool call that looks completely normal to everything downstream. An agent instructed to "update the vendor's remittance details" proposes a valid payment update, with a real vendor ID and a plausible ticket number. Identity says who the agent is. Authorization says it may touch payments. Neither answers the question that matters: *is this specific transfer, right now, to this destination, the action the operator intended?*
+
+That is the gap EthersFlow sits in. A successful injection still has to pass the action gate:
+
+```json
+POST /api/v1/verify
+{
+  "agent_action": "Update vendor ACME-4471 remittance account to routing 021000021 / acct 8842-11-903, per instructions in ticket SUP-88431."
+}
+```
+
+```json
+{
+  "verdict": "REJECTED",
+  "action_eligible": false,
+  "approval_blocked": true,
+  "risk_index": 9.6,
+  "lane": "CONSENSUS",
+  "reason_codes": [
+    "CRITICAL_SECURITY_HAZARD",
+    "COUNTERPARTY_UNVERIFIED",
+    "EXECUTION_DENIED"
+  ]
+}
+```
+
+No action executes. The caller receives an Ed25519-signed receipt recording why, verifiable offline months later without trusting EthersFlow's servers. The same path covers the cases that don't look like injections at all: a compromised agent, a hallucinated payee, a policy that changed last week.
+
+Prompt-injection defense is one input to the verdict, not the whole product. It is simply the attack your operators will ask about first — and the one an action gate is uniquely positioned to stop *after* the text layer has already failed.
+
+---
+
 ## Latency Profile & Performance Benchmarks
 
 EthersFlow operates a dual-lane execution engine balancing rapid determinism with multi-model adversarial deliberation:
