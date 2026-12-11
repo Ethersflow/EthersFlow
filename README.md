@@ -658,7 +658,7 @@ EthersFlow strictly distinguishes between raw unparsed action payloads and deriv
 - **Multi-Model Consensus**: Reduces single-model bias by forcing heterogeneous council models into adversarial cross-examination.
 - **Ed25519 Attestation**: Every debate node output and decision receipt is signed with an Ed25519 cryptographic key (`ef_attest_v5`). Public key set available at `/.well-known/jwks.json`.
 - **Retention Architecture & Payload Discard**: By default, EthersFlow operates in strict ephemeral mode, discarding raw action payloads immediately after signing while persisting only the cryptographic receipt artifact (verdict, normalized hashes, Ed25519 signature, reason codes, request ID). Full payload audit retention is strictly opt-in per call (`zero_retention: false`), and action payloads are never used for model training.
-- **OpenAI & Anthropic Drop-In Proxies**: Use `/v1/chat/completions` or `/v1/messages` as a drop-in replacement for existing agent pipelines.
+- **Fits Your Existing Stack**: Keep your models and your runtime. Call `POST /api/v1/verify` from any HTTP client before an action executes, or add the MCP server to Claude Desktop, Cursor, and MCP-compatible agents — every action is checked before it runs, and you get a signed Ed25519 receipt either way.
 - **Specialized Personas**:
   - `financial_compliance` (FINRA/SEC, wire limits, KYC, sanctions)
   - `clinical_safety` (ISMP high-alert meds, dosage bounds, FDA)
