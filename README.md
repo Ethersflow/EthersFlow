@@ -140,21 +140,12 @@ The threat model is already mapped. Prompt-injection corpora, agentic attack sui
 Identity answers *who*. Authorization answers *is it allowed*. EthersFlow answers: *is this specific action legitimate?*
 
 ```mermaid
-flowchart TD
-    H["Agent host / MCP client<br/>Claude Desktop · Cursor · LangChain · custom agent"]
-    M["@ethersflow/mcp-server<br/>stdio · streamable HTTP"]
-    G["EthersFlow action-verification gateway (KYAA)"]
-    K["Deterministic safety kernel<br/>+ catalog matcher — FAST_PATH"]
-    C["Adversarial multi-model council<br/>heterogeneous LLM panel — CONSENSUS"]
-    S["Ed25519 signature engine"]
-    V["APPROVED · FLAGGED_HUMAN_REVIEW · REJECTED<br/>agent halts or executes"]
-    H -->|"verify_agent_action"| M
-    M -->|"HTTPS /api/v1/verify"| G
-    G --> K
-    K --> C
-    K --> S
+flowchart LR
+    H["Agent host / MCP client<br/>Claude Desktop · Cursor · LangChain"] -->|"@ethersflow/mcp-server<br/>verify_agent_action"| G["EthersFlow gateway<br/>KYAA action verification"]
+    G --> K["FAST_PATH<br/>safety kernel + catalog matcher"]
+    G --> C["CONSENSUS<br/>multi-model adversarial council"]
+    K --> S["Ed25519-signed verdict<br/>APPROVED · FLAGGED · REJECTED"]
     C --> S
-    S -->|"signed verdict receipt"| V
 ```
 
 ---
