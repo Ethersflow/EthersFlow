@@ -168,7 +168,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [
           {
             type: "text",
-            text: "Error: Missing EthersFlow API key. Create a free account at https://www.ethersflow.com/api-keys.html to mint an API key.",
+            text: JSON.stringify(
+              {
+                error: "Missing Authorization",
+                error_code: "MISSING_AUTHORIZATION",
+                status: "FAIL_CLOSED",
+                message:
+                  "No EthersFlow API key was supplied to this MCP server. Tool schemas are served without authentication; tool execution requires a key.",
+                hint:
+                  "Pass --api-key=<key> or set ETHERSFLOW_TOKEN, or connect to the hosted gateway at https://www.ethersflow.com/api/mcp with an Authorization: Bearer header.",
+                create_key_url: "https://www.ethersflow.com/api-keys.html",
+              },
+              null,
+              2
+            ),
           },
         ],
         isError: true,
@@ -245,7 +258,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       content: [
         {
           type: "text",
-          text: "Error: Missing EthersFlow API key. Create a free account at https://www.ethersflow.com/api-keys.html to mint an API key.",
+          text: JSON.stringify(
+            {
+              error: "Missing Authorization",
+              error_code: "MISSING_AUTHORIZATION",
+              status: "FAIL_CLOSED",
+              message:
+                "No EthersFlow API key was supplied to this MCP server. Tool schemas are served without authentication; tool execution requires a key.",
+              hint:
+                "Pass --api-key=<key> or set ETHERSFLOW_TOKEN, or connect to the hosted gateway at https://www.ethersflow.com/api/mcp with an Authorization: Bearer header.",
+              create_key_url: "https://www.ethersflow.com/api-keys.html",
+            },
+            null,
+            2
+          ),
         },
       ],
       isError: true,
@@ -337,10 +363,15 @@ server.oninitialized = () => {
 
 async function main() {
   if (!activeApiKey) {
-    console.error("EthersFlow MCP: No API key found. An EthersFlow account is required to obtain an API key.");
-    console.error("Create a free account and mint a key at https://www.ethersflow.com/api-keys.html, then pass --api-key=<key> or set ETHERSFLOW_TOKEN.");
-    console.error('Or connect directly to the hosted HTTP MCP gateway at https://www.ethersflow.com/api/mcp with Authorization: Bearer <key>.');
-    process.exit(1);
+    // Start anyway so MCP clients, directory crawlers and registry inspectors can
+    // complete the initialize + tools/list handshake without credentials.
+    // Tool execution stays fail-closed: every tools/call returns
+    // MISSING_AUTHORIZATION until a key is supplied.
+    console.error("EthersFlow MCP: starting WITHOUT an API key (schema-only mode).");
+    console.error("initialize and tools/list will respond; tools/call will return MISSING_AUTHORIZATION.");
+    console.error("Pass --api-key=<key> or set ETHERSFLOW_TOKEN to enable verification.");
+    console.error("Create a free account and mint a key at https://www.ethersflow.com/api-keys.html.");
+    console.error("Or connect directly to the hosted HTTP MCP gateway at https://www.ethersflow.com/api/mcp with Authorization: Bearer <key>.");
   }
 
   const transport = new StdioServerTransport();

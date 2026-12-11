@@ -43,6 +43,7 @@ jobs:
           server.mjs
           smithery.yaml
           mcp-server/.env.example
+          mcp-server/Dockerfile
           mcp-server/README.md
           mcp-server/index.js
           mcp-server/llms-install.md
@@ -53,11 +54,15 @@ jobs:
           postman/ethersflow.postman_collection.json
           postman/ethersflow.postman_environment.json
           public/.well-known/jwks-history.json
+          public/.well-known/mcp.json
           public/.well-known/jwks_history.sha256
           public/EthersFlow Logo - Edited.png
           public/ethersflow-logo-400.png
+          public/llms.txt
           public/mcp_manifest.json
           public/openapi.json
+          public/robots.txt
+          public/sitemap.xml
           sdk/python/README.md
           sdk/python/ethersflow/__init__.py
           sdk/python/ethersflow/client.py
