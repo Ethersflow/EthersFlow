@@ -1,0 +1,44 @@
+# robots.txt — EthersFlow (https://www.ethersflow.com)
+# Answer engines and AI agents are explicitly welcome.
+#   Machine-readable product summary: https://www.ethersflow.com/llms.txt
+#   Tool manifest:                    https://www.ethersflow.com/.well-known/mcp.json
+
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /api/
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: CCBot
+Allow: /
+
+Sitemap: https://www.ethersflow.com/sitemap.xml
