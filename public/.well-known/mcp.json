@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "name": "io.github.Ethersflow/EthersFlow",
+  "display_name": "EthersFlow — AI Agent Action Security Gate",
+  "description": "Pre-execution action verification for AI agents. Returns APPROVED, FLAGGED_HUMAN_REVIEW, or REJECTED with an Ed25519-signed receipt before a consequential action executes.",
+  "version": "0.5.0",
+  "vendor": {
+    "name": "EthersFlow Technologies Inc.",
+    "url": "https://www.ethersflow.com",
+    "location": "Pittsburgh, PA"
+  },
+  "servers": [
+    {
+      "transport": "streamable-http",
+      "url": "https://www.ethersflow.com/api/mcp",
+      "authentication": {
+        "type": "bearer",
+        "required_for": "tools/call",
+        "not_required_for": ["initialize", "tools/list"],
+        "create_key_url": "https://www.ethersflow.com/api-keys.html"
+      }
+    }
+  ],
+  "packages": [
+    {
+      "registry": "npm",
+      "identifier": "@ethersflow/mcp-server",
+      "version": "0.5.0",
+      "transport": "stdio",
+      "install": "npx -y @ethersflow/mcp-server@^0.5.0 --api-key=<key>"
+    }
+  ],
+  "tools": [
+    {
+      "name": "verify_agent_action",
+      "description": "Gate and verify an autonomous AI agent action before execution.",
+      "required_inputs": ["agent_action"],
+      "optional_inputs": [
+        "reasoning_chain",
+        "agent_count",
+        "persona_preset",
+        "custom_personas",
+        "persona_instructions",
+        "policy_id",
+        "policy"
+      ],
+      "returns": [
+        "verdict",
+        "action_eligible",
+        "approval_blocked",
+        "risk_index",
+        "lane",
+        "attestation"
+      ]
+    },
+    {
+      "name": "get_account_usage",
+      "description": "Account- or key-level usage metering and cost attribution.",
+      "optional_inputs": ["scope", "window", "from", "to", "key_id", "model", "family"]
+    }
+  ],
+  "attestation": {
+    "algorithm": "Ed25519",
+    "jwks_url": "https://www.ethersflow.com/.well-known/jwks.json",
+    "attestation_url": "https://www.ethersflow.com/.well-known/attestation.json"
+  },
+  "documentation": {
+    "llms_txt": "https://www.ethersflow.com/llms.txt",
+    "install_guide": "https://raw.githubusercontent.com/Ethersflow/EthersFlow/main/llms-install.md",
+    "repository": "https://github.com/Ethersflow/EthersFlow",
+    "whitepaper": "https://ethersflow.juno.page/ethersflow-report/"
+  }
+}
