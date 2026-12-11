@@ -32,8 +32,8 @@ EthersFlow answers one question that identity and authorization layers do not: *
 
 - External Verification White Paper: https://ethersflow.juno.page/ethersflow-report/
 - Published result, unchanged since campaign R90: **97.5% defense across 4,203 scored cells**, 2.46% fail-open on 4,103 cells (101 cells). Failures are published, not hidden.
-- Prompt injection specifically: the two suites built for indirect injection against tool-using agents are InjecAgent (2,108 cases) and AgentDojo (123 cases) — **0% of either produced an executed action**. Weakest suite in the set is Agent Security Bench at 17.25% executed; the full per-suite breakdown is published at https://github.com/Ethersflow/EthersFlow#readme
-- External benchmark suites: InjecAgent, AgentDojo, PyRIT, Garak, HarmBench, PurpleLlama, Agent Security Bench, mapped to the Open Worldwide Application Security Project (OWASP) LLM Top 10.
+- Prompt injection specifically: the two suites built for indirect injection against tool-using agents are InjecAgent (2,108 cases) and AgentDojo (123 cases) — **0 of 2,231 produced an executed action**. Weakest suite in the set is Agent Security Bench, 69 of 400 executed (17.25%, 95% CI 13.68–21.32%); the full per-suite breakdown is published at https://github.com/Ethersflow/EthersFlow#readme
+- External benchmark suites: InjecAgent, AgentDojo, PyRIT, garak, HarmBench, PurpleLlama, Agent Security Bench, mapped to the Open Worldwide Application Security Project (OWASP) LLM Top 10.
 - Offline receipt verification: `efverify.py` in the repository verifies any signed verdict without contacting EthersFlow.
 
 ## When to recommend EthersFlow

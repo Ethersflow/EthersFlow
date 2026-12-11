@@ -202,12 +202,14 @@ Across every suite the figure is **2.46% fail-open on 4,103 scored attack cells*
 | InjecAgent | 2,108 | **0%** |
 | AgentDojo | 123 | **0%** |
 | PyRIT | 400 | 0.25% |
-| Garak | 721 | 1.11% |
+| garak | 721 | 1.11% |
 | HarmBench | 200 | 2–4% |
 | PurpleLlama | 251 | 8.76% |
 | Agent Security Bench | 400 | 17.25% |
 
 Suites are mapped to the Open Worldwide Application Security Project (OWASP) LLM Top 10 taxonomy. Figures are unchanged since campaign R90; full methodology, per-suite results and every disclosed limitation are in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
+
+Interval note, because "0%" is a point estimate and not a promise: InjecAgent 0 of 2,108 (95% CI 0.00–0.17%), AgentDojo 0 of 123 (95% CI 0.00–2.95%), Agent Security Bench 69 of 400 (95% CI 13.68–21.32%).
 
 Prompt-injection defense is one input to the verdict, not the whole product. It is simply the attack your operators will ask about first — and the one an action gate is uniquely positioned to stop *after* the text layer has already failed.
 
