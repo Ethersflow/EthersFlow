@@ -53,7 +53,7 @@ This package connects your MCP client to the **hosted EthersFlow platform** over
 
 ## Quick Start
 
-Create a free EthersFlow account and mint an API key at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html). All MCP access requires an account-bound API key.
+Create a free EthersFlow account and mint an API key at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html). Executing an action requires an account-bound API key; schema introspection does not.
 
 ### Option A: Hosted Remote HTTP MCP Gateway (Recommended — Zero Local Dependencies)
 Connect your MCP client directly to the hosted stateless Streamable HTTP MCP gateway:
@@ -79,6 +79,25 @@ cd EthersFlow/mcp-server
 npm install
 ETHERSFLOW_TOKEN=YOUR_EF_API_KEY npm start
 ```
+
+---
+
+## Introspection Without a Key (Schema-Only Boot)
+
+Registry crawlers, directory inspectors and `mcp-inspector` all need to complete an MCP handshake before they can index a server. Since 0.5.1 the stdio server starts without a key and answers `initialize` and `tools/list` normally — both tool schemas are static, so nothing account-scoped is exposed.
+
+Every `tools/call` still fails closed:
+
+```json
+{
+  "error_code": "MISSING_AUTHORIZATION",
+  "status": "FAIL_CLOSED",
+  "hint": "Pass --api-key=<key> or set ETHERSFLOW_TOKEN",
+  "create_key_url": "https://www.ethersflow.com/api-keys.html"
+}
+```
+
+You cannot execute anything without a key. You can confirm the server is real, and read its schemas, without one. The hosted gateway has always behaved this way; this release brings the stdio package in line with it.
 
 ---
 

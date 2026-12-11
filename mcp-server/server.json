@@ -3,17 +3,27 @@
   "name": "io.github.Ethersflow/EthersFlow",
   "title": "EthersFlow — Adversarial AI Review & Agent Action Verification",
   "description": "Hosted adversarial AI review and runtime agent action verification with signed Ed25519 verdicts.",
-  "repository": { "url": "https://github.com/Ethersflow/EthersFlow", "source": "github" },
-  "version": "0.5.0",
+  "repository": {
+    "url": "https://github.com/Ethersflow/EthersFlow",
+    "source": "github"
+  },
+  "version": "0.5.1",
   "websiteUrl": "https://www.ethersflow.com",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@ethersflow/mcp-server",
       "version": "0.5.0",
-      "transport": { "type": "stdio" },
+      "transport": {
+        "type": "stdio"
+      },
       "environmentVariables": [
-        { "description": "EthersFlow API key (create a free account at https://www.ethersflow.com/api-keys.html)", "isRequired": true, "isSecret": true, "name": "ETHERSFLOW_TOKEN" }
+        {
+          "description": "EthersFlow API key (create a free account at https://www.ethersflow.com/api-keys.html)",
+          "isRequired": true,
+          "isSecret": true,
+          "name": "ETHERSFLOW_TOKEN"
+        }
       ]
     }
   ],
@@ -22,7 +32,12 @@
       "type": "streamable-http",
       "url": "https://www.ethersflow.com/api/mcp",
       "headers": [
-        { "description": "Bearer token API key for EthersFlow (get one free at https://www.ethersflow.com/api-keys.html)", "isRequired": true, "isSecret": true, "name": "Authorization" }
+        {
+          "description": "Bearer token API key for EthersFlow (get one free at https://www.ethersflow.com/api-keys.html)",
+          "isRequired": true,
+          "isSecret": true,
+          "name": "Authorization"
+        }
       ]
     }
   ]
