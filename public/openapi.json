@@ -3,7 +3,7 @@
   "info": {
     "title": "EthersFlow Adversarial AI Review & Agent Action Verification API",
     "description": "Hosted multi-model adversarial AI review and runtime agent action verification platform (Provably Independent Council).",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "contact": {
       "name": "EthersFlow Developer Support",
       "email": "security@ethersflow.com",

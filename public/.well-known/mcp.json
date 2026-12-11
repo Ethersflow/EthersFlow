@@ -3,7 +3,7 @@
   "name": "io.github.Ethersflow/EthersFlow",
   "display_name": "EthersFlow — AI Agent Action Security Gate",
   "description": "Pre-execution action verification for AI agents. Returns APPROVED, FLAGGED_HUMAN_REVIEW, or REJECTED with an Ed25519-signed receipt before a consequential action executes.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "vendor": {
     "name": "EthersFlow Technologies Inc.",
     "url": "https://www.ethersflow.com",
@@ -25,9 +25,9 @@
     {
       "registry": "npm",
       "identifier": "@ethersflow/mcp-server",
-      "version": "0.5.0",
+      "version": "0.5.1",
       "transport": "stdio",
-      "install": "npx -y @ethersflow/mcp-server@^0.5.0 --api-key=<key>"
+      "install": "npx -y @ethersflow/mcp-server@^0.5.1 --api-key=<key>"
     }
   ],
   "tools": [
