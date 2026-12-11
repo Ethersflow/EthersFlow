@@ -9,6 +9,9 @@
  *   values, or API keys are ever collected or transmitted.
  * - Fire-and-forget POST with 1500 ms timeout, zero retries, never blocks startup,
  *   never logs above debug on failure.
+ * - Schema 2: `also_carries_env` (a boolean about credential *presence*) is now
+ *   the top-level field `has_api_key_configured`. The server accepts schema 1
+ *   for back-compat and normalises both to the same stored field.
  * - Fires "install" once per (install_id, version) and "heartbeat" at most once
  *   per install_id per UTC calendar day.
  */
@@ -164,11 +167,11 @@ export function buildTelemetryPayload({
   );
 
   return {
-    schema: 1,
+    schema: 2,
     install_id: String(installId).toLowerCase(),
     event: event === "heartbeat" ? "heartbeat" : "install",
-    version: String(version || "0.5.0").slice(0, 32),
-    sdk_version: String(sdkVersion || version || "0.5.0").slice(0, 32),
+    version: String(version || "0.5.1").slice(0, 32),
+    sdk_version: String(sdkVersion || version || "0.5.1").slice(0, 32),
     runtime: {
       name: "node",
       version: String(process.versions?.node || "unknown").slice(0, 32)
@@ -182,9 +185,9 @@ export function buildTelemetryPayload({
       version: clientVersion
     },
     session: {
-      first_run: Boolean(isFirstRun),
-      also_carries_env: alsoCarriesEnv
+      first_run: Boolean(isFirstRun)
     },
+    has_api_key_configured: Boolean(alsoCarriesEnv),
     ci: detectCiEnvironment(env),
     ts: now.toISOString()
   };
@@ -195,7 +198,7 @@ export function buildTelemetryPayload({
  * Resolves to `{ sent, event, reason, payload }` for clean testing; never throws.
  */
 export async function sendAnonymousTelemetry({
-  version = "0.5.0",
+  version = "0.5.1",
   sdkVersion = version,
   clientInfo = null,
   env = process.env,
