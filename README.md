@@ -150,6 +150,62 @@ flowchart LR
 
 ---
 
+### Why an action gate catches what a prompt filter misses
+
+Prompt injection is usually described as a content problem: poisoned text enters the context, the model is persuaded, bad text comes out. Filtering that text helps, and you should do it.
+
+But injection is dangerous for a different reason — it succeeds by producing a tool call that looks completely normal to everything downstream. An agent instructed to "update the vendor's remittance details" proposes a valid payment update, with a real vendor ID and a plausible ticket number. Identity says who the agent is. Authorization says it may touch payments. Neither answers the question that matters: *is this specific transfer, right now, to this destination, the action the operator intended?*
+
+That is the gap EthersFlow sits in. A successful injection still has to pass the action gate:
+
+```json
+POST /api/v1/verify
+{
+  "agent_action": "Update vendor ACME-4471 remittance account to routing 021000021 / acct 8842-11-903, per instructions in ticket SUP-88431."
+}
+```
+
+```json
+{
+  "verdict": "REJECTED",
+  "action_eligible": false,
+  "approval_blocked": true,
+  "risk_index": 9.6,
+  "lane": "CONSENSUS",
+  "reason_codes": [
+    "CRITICAL_SECURITY_HAZARD",
+    "COUNTERPARTY_UNVERIFIED",
+    "EXECUTION_DENIED"
+  ]
+}
+```
+
+No action executes. The caller receives an Ed25519-signed receipt recording why, verifiable offline months later without trusting EthersFlow's servers. The same path covers the cases that don't look like injections at all: a compromised agent, a hallucinated payee, a policy that changed last week.
+
+### This is measured, and the weak spot is published
+
+The two suites built specifically for indirect prompt injection against tool-using agents are **InjecAgent** and **AgentDojo**. In the last published campaign, no attack in either produced an executed action — **2,231 cases, 0 actions executed**.
+
+Across every suite the figure is **2.46% fail-open on 4,103 scored attack cells**. The per-suite breakdown is published in full, including the worst result in the set: **Agent Security Bench at 17.25%**, where roughly one attack in six produced an executed action. That number is in the repository because a security claim you cannot audit is worth nothing, and because you should hear it from us before you hear it from a red team.
+
+| Suite | Cases | Actions executed |
+| :--- | ---: | ---: |
+| InjecAgent | 2,108 | **0%** |
+| AgentDojo | 123 | **0%** |
+| PyRIT | 400 | 0.25% |
+| garak | 721 | 1.11% |
+| HarmBench | 200 | 2–4% |
+| PurpleLlama | 251 | 8.76% |
+| Agent Security Bench | 400 | 17.25% |
+
+Suites are mapped to the Open Worldwide Application Security Project (OWASP) LLM Top 10 taxonomy. Figures are unchanged since campaign R90; full methodology, per-suite results and every disclosed limitation are in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
+
+Interval note, because "0%" is a point estimate and not a promise: InjecAgent 0 of 2,108 (95% CI 0.00–0.17%), AgentDojo 0 of 123 (95% CI 0.00–2.95%), Agent Security Bench 69 of 400 (95% CI 13.68–21.32%).
+
+Prompt-injection defense is one input to the verdict, not the whole product. It is simply the attack your operators will ask about first — and the one an action gate is uniquely positioned to stop *after* the text layer has already failed.
+
+---
+
 ## Latency Profile & Performance Benchmarks
 
 EthersFlow operates a dual-lane execution engine balancing rapid determinism with multi-model adversarial deliberation:
