@@ -27,12 +27,16 @@
 /public/*
 !/public/EthersFlow Logo - Edited.png
 !/public/ethersflow-logo-400.png
+!/public/llms.txt
 !/public/mcp_manifest.json
 !/public/openapi.json
+!/public/robots.txt
+!/public/sitemap.xml
 !/public/.well-known
 /public/.well-known/*
 !/public/.well-known/jwks-history.json
 !/public/.well-known/jwks_history.sha256
+!/public/.well-known/mcp.json
 
 # MCP Server
 !/mcp-server
