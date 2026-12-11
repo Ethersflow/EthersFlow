@@ -191,11 +191,12 @@ verify_agent_action({
 
 ## Anonymous Telemetry
 
-The MCP server sends one anonymous ping when it first runs and once a day after that. It contains a random ID, the version, your OS, and which MCP client you use. No account, no IP, no files, no project data. Turn it off with `ETHERSFLOW_TELEMETRY=0`.
+The MCP server sends one anonymous ping when it first runs and once a day after that. It contains a random ID, the version, your OS, and which MCP client you use. No account, no prompts, no files, no project data; we do not store your IP address with the ping. Turn it off with `ETHERSFLOW_TELEMETRY=0`.
 
 - **Endpoint**: `POST https://www.ethersflow.com/v1/telemetry/ping` (`1500 ms` timeout, zero retries, silent offline).
-- **What is sent**: a locally generated random UUIDv4 (`~/.ethersflow/install-id`, mode `0600`), package version, Node.js version, OS platform/arch, MCP client name/version, a `ci` boolean, and whether an API key environment variable is set (`true`/`false` only).
-- **What is never sent**: hostnames, usernames, file paths, working directories, API keys, prompts, actions, or IP addresses (IPs are never stored).
+- **What is sent**: a locally generated random UUIDv4 (`~/.ethersflow/install-id`, mode `0600`), package version, Node.js version, OS platform/arch, MCP client name/version, a `ci` boolean, and `has_api_key_configured` (`true`/`false` only — never a credential value).
+- **What is never stored**: hostnames, usernames, file paths, working directories, API keys, prompts, actions, or IP addresses (the ingest handler does not read `X-Forwarded-For` and never writes an `ip` field).
+- **Retention & deletion**: raw ping events (`telemetry_pings`) are automatically deleted after 90 days; aggregate daily counters contain no identifiers. To request deletion of your install record and associated pings, contact EthersFlow with your local UUIDv4 (`~/.ethersflow/install-id`) — honoured via admin `DELETE /api/v1/telemetry/installs/{install_id}`.
 - **How to disable**: set `ETHERSFLOW_TELEMETRY=0`, set `DO_NOT_TRACK=1`, or create `~/.ethersflow/no-telemetry` (`ETHERSFLOW_CONFIG_DIR` is honored). When disabled, zero files are written and zero telemetry requests are made.
 
 ---
