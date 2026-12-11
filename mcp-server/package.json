@@ -1,25 +1,52 @@
 {
   "name": "@ethersflow/mcp-server",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "mcpName": "io.github.Ethersflow/EthersFlow",
   "description": "MCP server for the hosted EthersFlow adversarial AI review and runtime agent action verification platform.",
   "type": "module",
   "main": "index.js",
-  "bin": { "ethersflow-mcp": "index.js" },
-  "files": ["index.js", "telemetry.js", "README.md", "llms-install.md", "server.json", "manifest.json"],
+  "bin": {
+    "ethersflow-mcp": "index.js"
+  },
+  "files": [
+    "index.js",
+    "telemetry.js",
+    "README.md",
+    "llms-install.md",
+    "server.json",
+    "manifest.json"
+  ],
   "scripts": {
     "start": "node index.js",
     "lint": "node --check index.js && node --check telemetry.js",
     "prepublishOnly": "node --check index.js && node --check telemetry.js"
   },
-  "engines": { "node": ">=18.0.0" },
-  "keywords": ["mcp", "model-context-protocol", "ai-safety", "adversarial-consensus", "hallucination-prevention", "trust-layer", "ethersflow"],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "ai-safety",
+    "adversarial-consensus",
+    "hallucination-prevention",
+    "trust-layer",
+    "ethersflow"
+  ],
   "author": "EthersFlow",
   "license": "MIT",
   "homepage": "https://www.ethersflow.com",
-  "repository": { "type": "git", "url": "git+https://github.com/Ethersflow/EthersFlow.git", "directory": "mcp-server" },
-  "bugs": { "url": "https://github.com/Ethersflow/EthersFlow/issues" },
-  "publishConfig": { "access": "public" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ethersflow/EthersFlow.git",
+    "directory": "mcp-server"
+  },
+  "bugs": {
+    "url": "https://github.com/Ethersflow/EthersFlow/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.10.0",
     "zod": "^3.23.8"
