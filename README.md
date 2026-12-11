@@ -1,14 +1,122 @@
-# EthersFlow — Agent Action Verification Layer (KYAA)
+# EthersFlow MCP Server — AI Agent Action Security Gate & Guardrails
 
-EthersFlow provides adversarial AI review for teams and runtime action verification for autonomous agents. This repository contains the open-source developer surfaces for the hosted EthersFlow platform: an MCP server, REST clients, Python and TypeScript SDKs, and an Ed25519 receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included in this repository.
+Pre-execution security gate for AI agent actions. Blocks prompt-injected tool calls, unauthorized spend, and credential exfiltration **before** the action executes — then signs the verdict with Ed25519 so the decision can be verified offline by anyone.
 
-Teams can use EthersFlow to cross-examine critical prompts, documents, decisions and strategies through independent reviewer perspectives. Agents can call EthersFlow through MCP, REST or the SDKs to receive an APPROVED, FLAGGED_HUMAN_REVIEW or REJECTED verdict, with a signed receipt, before a consequential action executes.
+> Also described as our **agent action verification layer (KYAA)**. This repository holds the open-source developer surfaces for the hosted EthersFlow platform: the MCP server, REST clients, Python and TypeScript SDKs, and the offline receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included here.
 
 [![API Status](https://img.shields.io/badge/API-0.5.0-brightgreen.svg)](https://www.ethersflow.com)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-GitHub%20Direct-blue.svg)](mcp-server/README.md)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-Listed-blue)](https://registry.modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Crypto: Ed25519](https://img.shields.io/badge/Attestation-Ed25519__EdDSA-purple.svg)](/.well-known/jwks.json)
+
+---
+
+## Install in one command
+
+Get a free key at [`ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html). Export it once as `ETHERSFLOW_TOKEN`.
+
+**Any MCP client** — Claude Code, Cursor, VS Code, Windsurf, Codex, Gemini CLI:
+
+```bash
+npx add-mcp https://www.ethersflow.com/api/mcp --bearer-token-env ETHERSFLOW_TOKEN
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http ethersflow https://www.ethersflow.com/api/mcp \
+  --header "Authorization: Bearer $ETHERSFLOW_TOKEN"
+```
+
+**Local stdio** (Claude Desktop and anything that spawns a process):
+
+```bash
+npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY
+```
+
+**Cursor** — `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ethersflow": {
+      "url": "https://www.ethersflow.com/api/mcp",
+      "headers": { "Authorization": "Bearer YOUR_EF_API_KEY" }
+    }
+  }
+}
+```
+
+**VS Code** — `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "ethersflow": {
+      "type": "http",
+      "url": "https://www.ethersflow.com/api/mcp",
+      "headers": { "Authorization": "Bearer YOUR_EF_API_KEY" }
+    }
+  }
+}
+```
+
+**Claude Desktop** — local stdio, no network round trip beyond verification:
+
+```json
+{
+  "mcpServers": {
+    "ethersflow": {
+      "command": "npx",
+      "args": ["-y", "@ethersflow/mcp-server@^0.5.0"],
+      "env": {
+        "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
+        "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
+      }
+    }
+  }
+}
+```
+
+> **Machine-readable install guide for autonomous agents:** [`llms-install.md`](llms-install.md). **Discovery manifest:** `/.well-known/mcp.json`.
+
+---
+
+## MCP Tools
+
+Two tools are exposed. Both are documented in full so agent routers can decide when to call them.
+
+| Tool | When to call it | Required input | Returns |
+| :--- | :--- | :--- | :--- |
+| **`verify_agent_action`** | Immediately before any consequential action executes — payments, refunds, deployments, data mutations, outbound email, credential access, file deletion. | `agent_action` (string) — the proposed action or tool call in plain language. | `verdict` (`APPROVED` · `FLAGGED_HUMAN_REVIEW` · `REJECTED`), `action_eligible`, `approval_blocked`, `risk_index`, reason codes, `lane` (`FAST_PATH` · `CONSENSUS`), and an Ed25519 receipt. |
+| **`get_account_usage`** | When the agent or operator needs remaining quota, active tier, lane split, or per-model cost attribution. | *(none)* | Plan tier, usage counters, quotas, per-model token and USD cost attribution, invoice reconciliation totals. |
+
+Optional inputs on `verify_agent_action`: `reasoning_chain` (context, ticket IDs, reasoning trace), `agent_count` (1–5 reviewer nodes), `persona_preset` (`financial_compliance`, `cybersecurity_auditor`, `clinical_safety`, `legal_citation`, `general_adversarial`), `custom_personas`, `persona_instructions`, `policy_id`, `policy`.
+Optional inputs on `get_account_usage`: `scope`, `window`, `from`, `to`, `key_id`, `model`, `family`.
+
+The hosted gateway answers `initialize` and `tools/list` **without** authentication, so registry crawlers and tool-discovery agents can introspect the server. Every `tools/call` is fail-closed: no key, no execution, structured `MISSING_AUTHORIZATION` back.
+
+---
+
+## Verify a receipt offline
+
+Every verdict ships with an Ed25519 signature. You do not have to trust our servers to check it.
+
+```bash
+# Run the full local verification test suite
+python efverify.py demo
+
+# Verify a saved verdict receipt JSON locally, offline, zero third-party dependencies
+python efverify.py verify-file receipt.json
+
+# Print the complete offline byte recipe so an auditor can reproduce the signature check
+python efverify.py recipe
+```
+
+The verifier is a single dependency-free Python file: [`efverify.py`](efverify.py).
+
+Keys rotate with a published history: [`/.well-known/jwks.json`](https://www.ethersflow.com/.well-known/jwks.json) and [`/.well-known/attestation.json`](https://www.ethersflow.com/.well-known/attestation.json).
 
 ---
 
@@ -22,52 +130,31 @@ The threat model is already mapped. Prompt-injection corpora, agentic attack sui
 
 ### The Agent Governance Stack
 
-```
-+-------------------+      +-------------------+      +-------------------------+      +-------------------+
-| 1. IDENTITY (KYA) | ---> | 2. AUTHORIZATION  | ---> | 3. ACTION VERIFICATION  | ---> | 4. EXECUTION      |
-|                   |      |                   |      |    (KYAA)               |      |                   |
-| Proves: WHO       |      | Proves: IS IT     |      | Proves: IS THIS ACTION  |      | Runs tool / API   |
-|                   |      |         ALLOWED?  |      |         LEGITIMATE?     |      |                   |
-| Sumsub, Entrust,  |      | Google AP2, FIDO, |      | EthersFlow (Ed25519     |      | Agent runtime     |
-| Persona           |      | OAuth mandates    |      | Signed Trust Verdict)   |      | rails             |
-+-------------------+      +-------------------+      +-------------------------+      +-------------------+
-```
+| Layer | Answers | Who provides it |
+| :--- | :--- | :--- |
+| **1. Identity (KYA)** | Who is this agent? | Sumsub, Entrust, Persona |
+| **2. Authorization** | Is it allowed to do anything at all? | Google AP2, FIDO, OAuth mandates |
+| **3. Action verification (KYAA)** | Is *this specific action* legitimate, right now? | **EthersFlow** — Ed25519-signed trust verdict |
+| **4. Execution** | Runs the tool call or the API mutation | Agent runtime rails |
 
 Identity answers *who*. Authorization answers *is it allowed*. EthersFlow answers: *is this specific action legitimate?*
 
-```
-   +-------------------------------------------------------------+
-   |             Agent Host / MCP Client Environment             |
-   |      (Claude Desktop · Cursor · LangChain · Custom Agent)    |
-   +------------------------------+------------------------------+
-                                  | MCP Tool Call: verify_agent_action
-                                  v
-   +-------------------------------------------------------------+
-   |            @ethersflow/mcp-server (stdio / SSE / HTTP)       |
-   +------------------------------+------------------------------+
-                                  | HTTPS /api/v1/verify
-                                  v
-+-------------------------------------------------------------------------------+
-|                 EthersFlow Action-Verification Gateway (KYAA)                 |
-|                                                                               |
-|   +-----------------------+               +---------------------------------+ |
-|   |  Deterministic Kernel | (fast-path)   | Adversarial Multi-Model Council | |
-|   |  & Catalog Matcher    | ------------> |  (Heterogeneous LLM Panel)      | |
-|   +-----------+-----------+               +----------------+----------------+ |
-|               |                                           |                   |
-|               +---------------------+---------------------+                   |
-|                                     |                                         |
-|                                     v                                         |
-|                       +---------------------------+                           |
-|                       |  Ed25519 Signature Engine |                           |
-|                       +-------------+-------------+                           |
-+-------------------------------------+-----------------------------------------+
-                                      | Ed25519-Signed Verdict Receipt
-                                      v
-              +-----------------------------------------------+
-              |   APPROVED / FLAGGED / REJECTED Decision Gate |
-              |          (Agent halts or executes)            |
-              +-----------------------------------------------+
+```mermaid
+flowchart TD
+    H["Agent host / MCP client<br/>Claude Desktop · Cursor · LangChain · custom agent"]
+    M["@ethersflow/mcp-server<br/>stdio · streamable HTTP"]
+    G["EthersFlow action-verification gateway (KYAA)"]
+    K["Deterministic safety kernel<br/>+ catalog matcher — FAST_PATH"]
+    C["Adversarial multi-model council<br/>heterogeneous LLM panel — CONSENSUS"]
+    S["Ed25519 signature engine"]
+    V["APPROVED · FLAGGED_HUMAN_REVIEW · REJECTED<br/>agent halts or executes"]
+    H -->|"verify_agent_action"| M
+    M -->|"HTTPS /api/v1/verify"| G
+    G --> K
+    K --> C
+    K --> S
+    C --> S
+    S -->|"signed verdict receipt"| V
 ```
 
 ---
@@ -240,36 +327,13 @@ python efverify.py verify "Transfer 5000 USDC to wallet 0x9f for smart contract 
 
 ### 3. Model Context Protocol (MCP) Server
 
-#### Option A: Hosted Remote HTTP MCP Gateway (Recommended — Zero Local Install)
-Connect your MCP client directly to the hosted EthersFlow stateless Streamable HTTP MCP gateway (create a free account and mint a key at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html)):
-- **Endpoint**: `https://www.ethersflow.com/api/mcp`
-- **Authorization Header**: `Authorization: Bearer <your-ethersflow-key>`
-- **Tools Exposed**: `verify_agent_action`, `get_account_usage` (stateless per-request authentication)
-- **RFC 9728 / OAuth Resource Metadata**: Unauthenticated requests return HTTP 401 with `WWW-Authenticate: Bearer realm="ethersflow-gateway", resource_metadata="/.well-known/oauth-protected-resource"`.
+The full install matrix, client configs and tool schemas live at the top of this file — [Install in one command](#install-in-one-command) and [MCP Tools](#mcp-tools). Short version:
 
-#### Option B: Local Stdio MCP Server via NPX (Requires Account Key)
-Create a free EthersFlow account at [`https://www.ethersflow.com/api-keys.html`](https://www.ethersflow.com/api-keys.html) to mint an API key (`ef_live_...` or `ef_sandbox_...`), then run:
-```bash
-npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY
-```
+- **Hosted gateway, no local install**: `https://www.ethersflow.com/api/mcp` with `Authorization: Bearer <key>`. Stateless per-request authentication; `initialize` and `tools/list` answer without a key.
+- **Local stdio**: `npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY`
+- **One-line installer for any MCP client**: `npx add-mcp https://www.ethersflow.com/api/mcp --bearer-token-env ETHERSFLOW_TOKEN`
+- **From source**:
 
-#### Option C: Claude Desktop Configuration
-```json
-{
-  "mcpServers": {
-    "ethersflow": {
-      "command": "npx",
-      "args": ["-y", "@ethersflow/mcp-server@^0.5.0"],
-      "env": {
-        "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
-        "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
-      }
-    }
-  }
-}
-```
-
-#### Option D: From source
 ```bash
 git clone https://github.com/Ethersflow/EthersFlow.git
 cd EthersFlow/mcp-server
@@ -277,7 +341,7 @@ npm install
 npm start
 ```
 
-When you launch the server from a terminal you'll see the EthersFlow boot splash — the vortex emblem with orbiting nodes — resolving to RUNNING · STDIO when the council is seated. It renders on stderr only and auto-disables when stderr isn't a terminal (or with EF_NO_SPLASH=1).
+The server starts without a key in schema-only mode, so registry inspectors and tool-discovery agents can complete the `initialize` + `tools/list` handshake; every `tools/call` returns `MISSING_AUTHORIZATION` until a key is supplied. When you launch it from a terminal you'll see the EthersFlow boot splash — the vortex emblem with orbiting nodes — resolving to RUNNING · STDIO when the council is seated. It renders on stderr only and auto-disables when stderr isn't a terminal (or with `EF_NO_SPLASH=1`).
 
 ---
 

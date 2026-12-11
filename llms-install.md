@@ -1,61 +1,121 @@
 # EthersFlow MCP Server — Agent Installation Guide
 
-The hosted EthersFlow platform provides adversarial AI review and runtime action
-verification for autonomous agents: before an agent executes a consequential action
-(payments, deployments, data ops, communications), independent reviewer models examine
-the proposed action and return APPROVED / FLAGGED_HUMAN_REVIEW / REJECTED with an
-Ed25519-signed receipt.
+EthersFlow is a pre-execution security gate for AI agent actions. Before an agent
+executes a consequential action (payment, refund, deployment, data mutation,
+outbound message), EthersFlow returns APPROVED / FLAGGED_HUMAN_REVIEW / REJECTED
+with an Ed25519-signed receipt.
 
-## Requirements
-- An EthersFlow API key — create a free account and mint a key at:
-    https://www.ethersflow.com/api-keys.html
-- Node.js 18+ (only required for Option B local stdio installation)
-
-## Option A — Hosted Remote HTTP Gateway (Recommended — No Local Install)
-Point your MCP client directly at the hosted stateless Streamable HTTP endpoint:
+Hosted endpoint (recommended, no local install):
     https://www.ethersflow.com/api/mcp
-Authentication header:
-    Authorization: Bearer <key from https://www.ethersflow.com/api-keys.html>
-Tools exposed:
-    verify_agent_action, get_account_usage
 
-## Option B — Local Stdio Server (Requires API Key — Claude Desktop, Cursor, Cline)
-Provide your API key via environment variables:
-    ETHERSFLOW_TOKEN=<key from https://www.ethersflow.com/api-keys.html>
-    ETHERSFLOW_BASE_URL=https://www.ethersflow.com
+Requires an API key for tool execution. Free key: https://www.ethersflow.com/api-keys.html
+`initialize` and `tools/list` respond WITHOUT a key. `tools/call` is fail-closed.
 
-Alternative: pass the key as a CLI flag instead of an env var:
+## Step 1 — Install (pick one)
+
+A. Any MCP client, one command:
+    npx add-mcp https://www.ethersflow.com/api/mcp --bearer-token-env ETHERSFLOW_TOKEN
+
+B. Claude Code:
+    claude mcp add --transport http ethersflow https://www.ethersflow.com/api/mcp --header "Authorization: Bearer $ETHERSFLOW_TOKEN"
+
+C. Local stdio (Node.js 18+):
     npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY
 
-## Client configuration example (stdio)
-{
-  "mcpServers": {
-    "ethersflow": {
-      "command": "npx",
-      "args": ["-y", "@ethersflow/mcp-server@^0.5.0"],
-      "env": {
-        "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
-        "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
-      },
-      "disabled": false,
-      "autoApprove": []
+D. From source:
+    git clone https://github.com/Ethersflow/EthersFlow.git
+    cd EthersFlow/mcp-server
+    npm install
+    npm start
+
+## Step 2 — Client config (if the installer did not write it)
+
+Cursor, `.cursor/mcp.json`:
+    {
+      "mcpServers": {
+        "ethersflow": {
+          "url": "https://www.ethersflow.com/api/mcp",
+          "headers": { "Authorization": "Bearer YOUR_EF_API_KEY" }
+        }
+      }
     }
-  }
-}
 
-## Verify the installation
-1. Call tools/list — you should see two tools: verify_agent_action and get_account_usage
-2. Call verify_agent_action with a small sample action (e.g. a read-only operation) —
-   expect a verdict object containing a verdict (APPROVED / FLAGGED_HUMAN_REVIEW / REJECTED)
-   and an Ed25519 attestation signature field.
+VS Code, `.vscode/mcp.json`:
+    {
+      "servers": {
+        "ethersflow": {
+          "type": "http",
+          "url": "https://www.ethersflow.com/api/mcp",
+          "headers": { "Authorization": "Bearer YOUR_EF_API_KEY" }
+        }
+      }
+    }
 
-## Anonymous Telemetry
-@ethersflow/mcp-server sends an anonymous install ping once per version and at most one
-daily heartbeat ping (no PII, hostnames, paths, or keys). Disable with
-ETHERSFLOW_TELEMETRY=0, DO_NOT_TRACK=1, or ~/.ethersflow/no-telemetry.
+Claude Desktop, stdio:
+    {
+      "mcpServers": {
+        "ethersflow": {
+          "command": "npx",
+          "args": ["-y", "@ethersflow/mcp-server@^0.5.0"],
+          "env": {
+            "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
+            "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
+          }
+        }
+      }
+    }
+
+Environment variables:
+    ETHERSFLOW_TOKEN      API key. Required for tools/call.
+    ETHERSFLOW_BASE_URL   Must be exactly https://www.ethersflow.com (no trailing slash).
+    ETHERSFLOW_TELEMETRY  Set to 0 to disable anonymous telemetry.
+
+## Step 3 — Verify the installation
+
+1. Call tools/list. Expect exactly two tools: verify_agent_action, get_account_usage.
+2. Call verify_agent_action with a read-only probe and expect a verdict object:
+    {
+      "agent_action": "read the public changelog page",
+      "reasoning_chain": "install smoke test",
+      "persona_preset": "general_adversarial"
+    }
+   Success = a response containing verdict (APPROVED / FLAGGED_HUMAN_REVIEW / REJECTED),
+   risk_index, and an Ed25519 attestation signature.
+
+## Tool schemas
+
+verify_agent_action
+    required: agent_action (string) — the proposed action or tool call, plain language
+    optional: reasoning_chain (string), agent_count (1-5), persona_preset
+              (financial_compliance | cybersecurity_auditor | clinical_safety |
+               legal_citation | general_adversarial), custom_personas (array),
+              persona_instructions (string), policy_id (string), policy (object)
+    returns:  verdict, action_eligible, approval_blocked, risk_index, reason codes,
+              lane (FAST_PATH | CONSENSUS), attestation
+
+get_account_usage
+    optional: scope (account | key), window (24h | 7d | 30d | 90d | all),
+              from, to, key_id, model, family
+    returns:  plan tier, usage counters, quotas, per-model cost attribution
+
+## Verify a receipt offline
+
+    python efverify.py verify-file receipt.json
+    python efverify.py demo
+    python efverify.py recipe
+
+Public keys: https://www.ethersflow.com/.well-known/jwks.json
 
 ## Troubleshooting
-- 401 INVALID_API_KEY / MISSING_AUTHORIZATION: the Bearer token is missing, malformed, or expired.
-  Create or rotate a key anytime at https://www.ethersflow.com/api-keys.html.
-- ETHERSFLOW_BASE_URL must be exactly https://www.ethersflow.com (no trailing slash).
-- If local stdio tools/list fails, confirm Node.js >= 18 is installed: node --version
+
+- 401 MISSING_AUTHORIZATION / INVALID_API_KEY: no key, malformed key, or expired key.
+  Mint a key at https://www.ethersflow.com/api-keys.html
+- Local tools/list fails: confirm Node.js >= 18 with `node --version`.
+- ETHERSFLOW_BASE_URL must not have a trailing slash.
+
+## Discovery
+
+    Manifest:  https://www.ethersflow.com/.well-known/mcp.json
+    Summary:   https://www.ethersflow.com/llms.txt
+    Registry:  io.github.Ethersflow/EthersFlow
+    Repository: https://github.com/Ethersflow/EthersFlow
