@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "EthersFlow Adversarial AI Review & Agent Action Verification API",
-    "description": "Hosted multi-model adversarial AI review and runtime agent action verification platform (v0.5.0 Provably Independent Council). Drop-in compatible with standard OpenAI and Anthropic SDKs.",
+    "description": "Hosted multi-model adversarial AI review and runtime agent action verification platform (Provably Independent Council).",
     "version": "0.5.0",
     "contact": {
       "name": "EthersFlow Developer Support",
@@ -413,217 +413,6 @@
     }
   },
   "paths": {
-    "/v1/chat/completions": {
-      "post": {
-        "summary": "OpenAI-Compatible Multi-Model Adversarial Chat Completions",
-        "description": "Drop-in OpenAI SDK proxy endpoint. Intercepts prompt, executes multi-model adversarial consensus in parallel, enforces zero data retention (ZDR), and returns synthesized response with consensus audit metadata.",
-        "operationId": "chatCompletions",
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          {
-            "name": "X-EthersFlow-Council",
-            "in": "header",
-            "required": false,
-            "description": "JSON array of custom analyst roles (e.g. ['Fiduciary Auditor', 'SEC Compliance', 'Skeptic'])",
-            "schema": { "type": "string" }
-          },
-          {
-            "name": "X-EthersFlow-Persona-Preset",
-            "in": "header",
-            "required": false,
-            "description": "Pre-configured auditor council preset",
-            "schema": {
-              "type": "string",
-              "enum": ["clinical_safety", "financial_compliance", "legal_citation", "cybersecurity_auditor", "general_adversarial"]
-            }
-          },
-          {
-            "name": "X-EthersFlow-Agent-Count",
-            "in": "header",
-            "required": false,
-            "description": "Number of parallel adversarial audit nodes (2 to 7, default 3)",
-            "schema": { "type": "integer", "minimum": 2, "maximum": 7, "default": 3 }
-          },
-          {
-            "name": "X-EthersFlow-Zero-Retention",
-            "in": "header",
-            "required": false,
-            "description": "Enforce client-side PII token masking and zero logging across all nodes",
-            "schema": { "type": "boolean", "default": true }
-          },
-          {
-            "name": "X-EthersFlow-SLA-Timeout",
-            "in": "header",
-            "required": false,
-            "description": "SLA latency budget target in milliseconds (e.g. 2500)",
-            "schema": { "type": "integer" }
-          },
-          {
-            "name": "X-EthersFlow-Callback-URL",
-            "in": "header",
-            "required": false,
-            "description": "Webhook URL for asynchronous consensus delivery (returns HTTP 202 immediately)",
-            "schema": { "type": "string", "format": "uri" }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["messages"],
-                "properties": {
-                  "model": {
-                    "type": "string",
-                    "default": "ethersflow-adversarial-consensus-v1",
-                    "example": "ethersflow-adversarial-consensus-v1"
-                  },
-                  "messages": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": ["role", "content"],
-                      "properties": {
-                        "role": { "type": "string", "enum": ["system", "user", "assistant"] },
-                        "content": { "type": "string" }
-                      }
-                    }
-                  },
-                  "stream": { "type": "boolean", "default": false },
-                  "response_format": { "type": "object" },
-                  "agent_count": { "type": "integer", "minimum": 2, "maximum": 7 },
-                  "persona_preset": { "type": "string" },
-                  "callback_url": { "type": "string", "format": "uri" }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Standard OpenAI Chat Completion with Top-Level & Choice-Level EthersFlow Consensus Metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": { "type": "string" },
-                    "object": { "type": "string", "example": "chat.completion" },
-                    "created": { "type": "integer" },
-                    "model": { "type": "string" },
-                    "choices": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "index": { "type": "integer" },
-                          "message": {
-                            "type": "object",
-                            "properties": {
-                              "role": { "type": "string" },
-                              "content": { "type": "string" },
-                              "ethersflow_consensus_metadata": { "$ref": "#/components/schemas/ConsensusMetadata" }
-                            }
-                          },
-                          "finish_reason": { "type": "string" }
-                        }
-                      }
-                    },
-                    "usage": { "type": "object" },
-                    "ethersflow_consensus_metadata": { "$ref": "#/components/schemas/ConsensusMetadata" }
-                  }
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "Asynchronous Consensus Task Queued (Dispatched to background pipeline and delivered via webhook)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": { "type": "string", "example": "ef_task_a7f92b4c10" },
-                    "object": { "type": "string", "example": "chat.completion.task" },
-                    "created": { "type": "integer" },
-                    "status": { "type": "string", "example": "queued" },
-                    "callback_url": { "type": "string" },
-                    "zero_data_retention": { "type": "boolean" }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/messages": {
-      "post": {
-        "summary": "Anthropic-Compatible Multi-Model Adversarial Messages Endpoint",
-        "description": "Drop-in Anthropic SDK (@anthropic-ai/sdk) proxy endpoint. Pass baseURL 'https://www.ethersflow.com'.",
-        "operationId": "messages",
-        "security": [{ "BearerAuth": [] }],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["messages"],
-                "properties": {
-                  "model": { "type": "string", "default": "ethersflow-adversarial-consensus-v1" },
-                  "max_tokens": { "type": "integer", "default": 1024 },
-                  "system": { "type": "string" },
-                  "messages": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "required": ["role", "content"],
-                      "properties": {
-                        "role": { "type": "string", "enum": ["user", "assistant"] },
-                        "content": { "type": "string" }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Standard Anthropic Message Response with Top-Level EthersFlow Consensus Metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": { "type": "string" },
-                    "type": { "type": "string", "example": "message" },
-                    "role": { "type": "string", "example": "assistant" },
-                    "model": { "type": "string" },
-                    "content": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "type": { "type": "string", "example": "text" },
-                          "text": { "type": "string" }
-                        }
-                      }
-                    },
-                    "stop_reason": { "type": "string", "example": "end_turn" },
-                    "usage": { "type": "object" },
-                    "ethersflow_consensus_metadata": { "$ref": "#/components/schemas/ConsensusMetadata" }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/verify": {
       "post": {
         "summary": "Verify Autonomous Agent Proposed Action",
@@ -1695,6 +1484,230 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/verify-attestation": {
+      "post": {
+        "summary": "Verify Signed Verdict Attestation Payload (Alias)",
+        "description": "Stateless alias of POST /api/v1/verify-receipt. Verifies an EthersFlow Ed25519 attestation object ({ attestation } or { canonical_payload, signature }) against the gateway's active or historical signing keys.",
+        "operationId": "verifyAttestation",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "attestation": {
+                    "type": "object",
+                    "properties": {
+                      "canonical_payload": { "type": "string" },
+                      "signature": { "type": "string" }
+                    }
+                  },
+                  "canonical_payload": { "type": "string" },
+                  "signature": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cryptographic verification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verified": { "type": "boolean" },
+                    "key_id": { "type": "string" },
+                    "algorithm": { "type": "string", "example": "Ed25519-EdDSA" },
+                    "payload_hash": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/receipts/{verdict_id}": {
+      "parameters": [
+        { "name": "verdict_id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "summary": "Fetch Durable Signed Verdict Receipt",
+        "description": "Public read-only lookup for an issued Ed25519-signed verdict receipt by verdict_id / request_id.",
+        "operationId": "getVerdictReceipt",
+        "security": [],
+        "responses": {
+          "200": { "description": "Durable signed verdict receipt" },
+          "404": { "description": "Receipt not found or purged (RECEIPT_NOT_FOUND)" }
+        }
+      },
+      "delete": {
+        "summary": "Purge Durable Verdict Receipt (Tenant-Gated)",
+        "description": "Authenticated, tenant-scoped purge of a stored verdict receipt. Enforces authentication before vault lookup (HTTP 401 when unauthenticated, HTTP 403 FORBIDDEN_RECEIPT_SCOPE on cross-tenant receipts).",
+        "operationId": "deleteVerdictReceipt",
+        "security": [{ "BearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Purge result (DELETED or NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "request_id": { "type": "string" },
+                    "status": { "type": "string", "enum": ["DELETED", "NOT_FOUND"] },
+                    "purged_at": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "description": "Authentication Failed (checked before vault lookup)" },
+          "403": { "description": "Receipt belongs to a different account (FORBIDDEN_RECEIPT_SCOPE)" }
+        }
+      }
+    },
+    "/api/v1/binding/confirm": {
+      "post": {
+        "summary": "Confirm Pre-Execution Verdict-to-Action Cryptographic Binding",
+        "description": "Fail-closed execution-time binding gate. Re-verifies the stored Ed25519 receipt signature server-side, confirms verdict === APPROVED (with action_eligible !== false and approval_blocked !== true), and validates an exact timing-safe match against the caller's action_hash before an external tool executes.",
+        "operationId": "confirmActionBinding",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["verdict_id", "action_hash"],
+                "properties": {
+                  "verdict_id": { "type": "string", "description": "Verdict / request identifier returned by POST /api/v1/verify (or POST /api/v1/reviews/resolve)." },
+                  "action_hash": { "type": "string", "description": "SHA-256 hex digest of the canonical proposed action about to execute." },
+                  "agent_id": { "type": "string", "description": "Optional agent identifier for binding audit echo." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Binding confirmation verdict (approved: true ONLY when signature is valid, verdict is APPROVED, and action_hash matches)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["approved", "verdict", "approval_blocked", "verdict_id", "action_hash", "receipt_url", "reason_codes", "attestation_verified", "timestamp"],
+                  "properties": {
+                    "approved": { "type": "boolean" },
+                    "verdict": { "type": "string", "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED"] },
+                    "approval_blocked": { "type": "boolean" },
+                    "verdict_id": { "type": "string" },
+                    "action_hash": { "type": "string" },
+                    "agent_id": { "type": "string", "nullable": true },
+                    "receipt_url": { "type": "string" },
+                    "reason_codes": { "type": "array", "items": { "type": "string" } },
+                    "attestation_verified": { "type": "boolean" },
+                    "signing_key_id": { "type": "string", "nullable": true },
+                    "timestamp": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing or invalid verdict_id or action_hash" },
+          "401": { "description": "Authentication Failed (auth-before-schema)" },
+          "403": { "description": "Receipt belongs to a different account (FORBIDDEN_RECEIPT_SCOPE)" },
+          "404": { "description": "Receipt not found (RECEIPT_NOT_FOUND)" }
+        }
+      }
+    },
+    "/api/v1/reviews/resolve": {
+      "post": {
+        "summary": "Resolve FLAGGED_HUMAN_REVIEW Verdict into Signed Receipt",
+        "description": "Transitions an authenticated tenant's FLAGGED_HUMAN_REVIEW verdict to APPROVED or REJECTED, emitting an Ed25519-signed human resolution record and re-issuing the durable Ed25519-signed verdict receipt. Rejects verdicts not currently in FLAGGED_HUMAN_REVIEW with HTTP 409 INVALID_VERDICT_STATE.",
+        "operationId": "resolveHumanReview",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["verdict_id", "decision", "reviewer_id"],
+                "properties": {
+                  "verdict_id": { "type": "string", "description": "Verdict / request identifier currently in FLAGGED_HUMAN_REVIEW." },
+                  "decision": { "type": "string", "enum": ["approve", "deny"], "description": "Human reviewer disposition (approve -> APPROVED, deny -> REJECTED)." },
+                  "reviewer_id": { "type": "string", "description": "Authenticated human reviewer identifier recorded in the signed resolution record." },
+                  "note": { "type": "string", "description": "Optional human review rationale (max 1000 characters)." }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed human resolution record and re-issued Ed25519 verdict receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status", "verdict_id", "prior_verdict", "verdict", "decision", "action_eligible", "approval_blocked", "receipt_url", "resolution_record", "receipt", "timestamp"],
+                  "properties": {
+                    "status": { "type": "string", "example": "RESOLVED" },
+                    "verdict_id": { "type": "string" },
+                    "prior_verdict": { "type": "string", "example": "FLAGGED_HUMAN_REVIEW" },
+                    "verdict": { "type": "string", "enum": ["APPROVED", "REJECTED"] },
+                    "decision": { "type": "string", "enum": ["approve", "deny"] },
+                    "action_eligible": { "type": "boolean" },
+                    "approval_blocked": { "type": "boolean" },
+                    "receipt_url": { "type": "string" },
+                    "resolution_record": {
+                      "type": "object",
+                      "properties": {
+                        "resolution_id": { "type": "string" },
+                        "verdict_id": { "type": "string" },
+                        "prior_verdict": { "type": "string" },
+                        "decision": { "type": "string", "enum": ["approve", "deny"] },
+                        "resolved_verdict": { "type": "string", "enum": ["APPROVED", "REJECTED"] },
+                        "reviewer_id": { "type": "string" },
+                        "note": { "type": "string", "nullable": true },
+                        "resolved_at": { "type": "string", "format": "date-time" },
+                        "attestation": {
+                          "type": "object",
+                          "properties": {
+                            "status": { "type": "string" },
+                            "key_id": { "type": "string" },
+                            "signing_key_fingerprint": { "type": "string" },
+                            "algorithm": { "type": "string", "example": "Ed25519-EdDSA" },
+                            "jwks_uri": { "type": "string" },
+                            "canonical_payload": { "type": "string" },
+                            "payload_hash": { "type": "string" },
+                            "signature": { "type": "string" },
+                            "signature_format": { "type": "string", "example": "ed25519_raw_hex" },
+                            "timestamp": { "type": "string", "format": "date-time" }
+                          }
+                        }
+                      }
+                    },
+                    "receipt": { "type": "object" },
+                    "timestamp": { "type": "string", "format": "date-time" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "description": "Missing or invalid verdict_id, decision, or reviewer_id" },
+          "401": { "description": "Authentication Failed (auth-before-schema)" },
+          "403": { "description": "Receipt belongs to a different account (FORBIDDEN_RECEIPT_SCOPE)" },
+          "404": { "description": "Receipt not found (RECEIPT_NOT_FOUND)" },
+          "409": { "description": "Verdict is not in FLAGGED_HUMAN_REVIEW state (INVALID_VERDICT_STATE)" }
         }
       }
     }
