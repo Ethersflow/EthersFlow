@@ -2,7 +2,7 @@
 
 Pre-execution security gate for AI agent actions. Blocks prompt-injected tool calls, unauthorized spend, and credential exfiltration **before** the action executes — then signs the verdict with Ed25519 so the decision can be verified offline by anyone.
 
-> Also described as our **agent action verification layer (KYAA)**. This repository holds the open-source developer surfaces for the hosted EthersFlow platform: the MCP server, REST clients, Python and TypeScript SDKs, and the offline receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included here.
+> Also described as the **know your agent action verification layer (KYAA)**. This repository holds the open-source developer surfaces for the hosted EthersFlow platform: the MCP server, REST clients, Python and TypeScript SDKs, and the offline receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included here.
 
 [![API Status](https://img.shields.io/badge/API-0.5.0-brightgreen.svg)](https://www.ethersflow.com)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-GitHub%20Direct-blue.svg)](mcp-server/README.md)
