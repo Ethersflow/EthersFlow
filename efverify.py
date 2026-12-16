@@ -451,7 +451,7 @@ class EthersFlowVerifier:
 
         res = self.verify_verdict(data, local_only=True)
         if res.get("verified") is True:
-            print(f"✓ PASS: Verdict signature and all bound fields VERIFIED locally offline for {filepath}")
+            print(f"VALID — Verdict signature and all bound fields VERIFIED locally offline for {filepath}")
             print(f"  Status: {res.get('attestation_status')} | Key ID: {res.get('key_id')} ({res.get('key_state')}) | Matched By: {res.get('matched_by')} | Fingerprint: {res.get('signing_key_fingerprint')}")
             return True
         else:

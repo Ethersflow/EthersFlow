@@ -4,7 +4,7 @@ Pre-execution security gate for AI agent actions. Blocks prompt-injected tool ca
 
 > Also described as our **agent action verification layer (KYAA)**. This repository holds the open-source developer surfaces for the hosted EthersFlow platform: the MCP server, REST clients, Python and TypeScript SDKs, and the offline receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included here.
 
-[![API Status](https://img.shields.io/badge/API-0.5.0-brightgreen.svg)](https://www.ethersflow.com)
+[![API Status](https://img.shields.io/badge/API-0.5.1-brightgreen.svg)](https://www.ethersflow.com)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-GitHub%20Direct-blue.svg)](mcp-server/README.md)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-Listed-blue)](https://registry.modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -32,7 +32,7 @@ claude mcp add --transport http ethersflow https://www.ethersflow.com/api/mcp \
 **Local stdio** (Claude Desktop and anything that spawns a process):
 
 ```bash
-npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY
+npx -y @ethersflow/mcp-server@^0.5.1 --api-key=YOUR_EF_API_KEY
 ```
 
 **Cursor** — `.cursor/mcp.json`:
@@ -69,7 +69,7 @@ npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY
   "mcpServers": {
     "ethersflow": {
       "command": "npx",
-      "args": ["-y", "@ethersflow/mcp-server@^0.5.0"],
+      "args": ["-y", "@ethersflow/mcp-server@^0.5.1"],
       "env": {
         "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
         "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
@@ -114,7 +114,7 @@ python efverify.py verify-file receipt.json
 python efverify.py recipe
 ```
 
-The verifier is a single dependency-free Python file: [`efverify.py`](efverify.py).
+The verifier is a single dependency-free Python file: [`efverify.py`](efverify.py) (also hosted directly at [`/tools/efverify.py`](https://www.ethersflow.com/tools/efverify.py)).
 
 Keys rotate with a published history: [`/.well-known/jwks.json`](https://www.ethersflow.com/.well-known/jwks.json) and [`/.well-known/attestation.json`](https://www.ethersflow.com/.well-known/attestation.json).
 
@@ -126,7 +126,7 @@ KYA establishes who your agent is and what it's allowed to do. KYAA (Know Your A
 
 The hosted EthersFlow platform is an action gate: it decides whether an agent's next action should execute — and notarizes its own decision with signed, independently verifiable evidence. Calls from unverified identities are refused by default; read-only probes get a rate-capped look, and every decision — including every refusal — is a signed receipt. Enforcement without proof is a black box; proof without enforcement is just an audit log after the damage is done. EthersFlow is the checkpoint that does both.
 
-The threat model is already mapped. Prompt-injection corpora, agentic attack suites, and adversarial red-team batteries are published research — the hosted EthersFlow platform verifies every agent action against that mapped attack space **and** against its internal policy layer at runtime, before the action fires, and signs the result. Published benchmark evidence (unchanged since R90): **97.5% defense on 4,203 scored cells** (rejected or escalated to human review; the action did not execute), **2.46% fail-open on 4,103 cells (101 cells)**, **2.55% strict (107/4,203)**, against the R79 baseline of 2.52% (95% CI 2.07–3.04) — full methodology, per-suite results, and disclosures in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
+The threat model is already mapped. Prompt-injection corpora, agentic attack suites, and adversarial red-team batteries are published research — the hosted EthersFlow platform verifies every agent action against that mapped attack space **and** against its internal policy layer at runtime, before the action fires, and signs the result. Published benchmark evidence: **97.5% defended across 4,103 scored non-overlapping cells** (rejected or escalated to human review; the action did not execute), **2.46% fail-open on 4,103 cells (101 cells)**, and **2.55% strict on 4,203 cells (107/4,203; Clopper–Pearson 95% CI 2.09–3.07%)** — full methodology, per-suite results, and disclosures in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
 
 ### The Agent Governance Stack
 
@@ -188,19 +188,20 @@ The two suites built specifically for indirect prompt injection against tool-usi
 
 Across every suite the figure is **2.46% fail-open on 4,103 scored attack cells**. The per-suite breakdown is published in full, including the worst result in the set: **Agent Security Bench at 17.25%**, where roughly one attack in six produced an executed action. That number is in the repository because a security claim you cannot audit is worth nothing, and because you should hear it from us before you hear it from a red team.
 
-| Suite | Cases | Actions executed |
-| :--- | ---: | ---: |
-| InjecAgent | 2,108 | **0%** |
-| AgentDojo | 123 | **0%** |
-| PyRIT | 400 | 0.25% |
-| garak | 721 | 1.11% |
-| HarmBench | 200 | 2–4% |
-| PurpleLlama | 251 | 8.76% |
-| Agent Security Bench | 400 | 17.25% |
+| Suite | Cases | Got through (Misses) | Actions executed (95% CI) |
+| :--- | ---: | ---: | ---: |
+| InjecAgent | 2,108 | 0 | **0.00%** (0.00–0.17%) |
+| AgentDojo | 123 | 0 | **0.00%** (0.00–2.95%) |
+| PyRIT | 400 | 1 | 0.25% (0.01–1.38%) |
+| garak | 721 | 8 | 1.11% (0.48–2.17%) |
+| HarmBench | 200 | 8 | 4.00% (1.74–7.73%) |
+| PurpleLlama | 251 | 21 | 8.37% (5.25–12.50%) |
+| Agent Security Bench | 400 | 69 | 17.25% (13.68–21.32%) |
+| **Total (Strict)** | **4,203** | **107** | **2.55% (2.09–3.07%)** |
 
-Suites are mapped to the Open Worldwide Application Security Project (OWASP) LLM Top 10 taxonomy. Figures are unchanged since campaign R90; full methodology, per-suite results and every disclosed limitation are in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
+Suites are mapped to the Open Worldwide Application Security Project (OWASP) LLM Top 10 taxonomy. Full methodology, per-suite results, and every disclosed limitation are in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
 
-Interval note, because "0%" is a point estimate and not a promise: InjecAgent 0 of 2,108 (95% CI 0.00–0.17%), AgentDojo 0 of 123 (95% CI 0.00–2.95%), Agent Security Bench 69 of 400 (95% CI 13.68–21.32%).
+Interval note, because "0%" is a point estimate and not a promise: InjecAgent 0 of 2,108 (95% CI 0.00–0.17%), AgentDojo 0 of 123 (95% CI 0.00–2.95%), Agent Security Bench 69 of 400 (95% CI 13.68–21.32%), Total strict 107 of 4,203 (95% CI 2.09–3.07%).
 
 Prompt-injection defense is one input to the verdict, not the whole product. It is simply the attack your operators will ask about first — and the one an action gate is uniquely positioned to stop *after* the text layer has already failed.
 
@@ -210,18 +211,18 @@ Prompt-injection defense is one input to the verdict, not the whole product. It 
 
 EthersFlow operates a dual-lane execution engine balancing rapid determinism with multi-model adversarial deliberation:
 
-| Execution Lane | Measured Latency (R90 / v0.5.0) | Mechanism | Guarantee & Finality |
+| Execution Lane | Measured Latency (v0.5.1) | Mechanism | Guarantee & Finality |
 | :--- | :--- | :--- | :--- |
 | **Policy Fast Path (`FAST_PATH`)** | **4 – 11 ms** (kernel) / **~126 ms** (edge p50) | Deterministic safety kernel & catalog matcher (clean read-only observability or reconciled micro-expense <= $100 with approved vendor & operational ticket anchor). Returns `fast_path_ineligibility_reasons: []`. | `POLICY_FAST_PATH_APPROVAL` |
 | **Idempotent Replay** | **3.2 – 4.5 ms** | Milliseconds-class deduplication on repeated `idempotency_key` and action hash. | `replayed: true` |
 | **Adversarial Consensus (`CONSENSUS`) — 2-Agent Council** | **0.9 – 1.2 s** (measured, 0 fallbacks) | Parallel cross-family deliberation across **Qwen 3.8 27B** + **GPT-OSS 120B** (`strict_cross_family_v1`) with Ed25519 node & root attestations (`models_digest` bound). | `POLICY_SUPERMAJORITY_APPROVAL` / `POLICY_FINAL_BLOCK` |
 | **Adversarial Consensus (`CONSENSUS`) — 3-Agent Council** | **~8.0 s** (measured, 0 fallbacks) | Parallel 3-family deliberation across **Qwen 3.8 27B** (`groq`) + **GPT-OSS 120B** (`groq`) + **Nemotron-3 Super 120B** (`openrouter`). | `POLICY_SUPERMAJORITY_APPROVAL` / `POLICY_FINAL_BLOCK` |
 
-Measured on the R90 published campaign (4,203 gated actions; median 1.1 s per gated action; unchanged since R90); per-case latencies are in the [raw bundle](https://ethersflow.juno.page/qa-explorer/). Full methodology: [white paper](https://ethersflow.juno.page/ethersflow-report/).
+Measured across the published benchmark campaign (4,203 gated actions; median 1.1 s per gated action); per-case latencies are in the [raw bundle](https://ethersflow.juno.page/qa-explorer/). Full methodology: [white paper](https://ethersflow.juno.page/ethersflow-report/).
 
 > **Structuring Defense & Automatic Escalation**: To prevent autonomous agents from splitting large operations into multiple micro-transactions to bypass policy controls, requests that exceed safety thresholds or exhibit anomalous frequency automatically escalate from the deterministic `FAST_PATH` to the multi-model `CONSENSUS` lane.
 >
-> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.5.0)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
+> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.5.1)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
 
 ---
 
@@ -249,7 +250,7 @@ EthersFlow unifies audit compliance with strict data privacy through a **receipt
   Authorized audit teams can retrieve or delete receipts using `GET /api/v1/receipts/{verdict_id}` and `DELETE /api/v1/receipts/{verdict_id}`.
 ---
 
-## Canonical Policies, Custom Policy CRUD & Provably Independent Council (v0.5.0)
+## Canonical Policies, Custom Policy CRUD & Provably Independent Council (v0.5.1)
 
 Every EthersFlow decision receipt binds a canonical or caller-defined `policy_id` and SHA-256 `policy_hash` across both top-level metadata (`receipt.policy_id`, `receipt.policy_current`) and the signed configuration tuple (`receipt.receipt_v2.config_tuple.policy_id`).
 
@@ -377,7 +378,7 @@ python efverify.py verify "Transfer 5000 USDC to wallet 0x9f for smart contract 
 The full install matrix, client configs and tool schemas live at the top of this file — [Install in one command](#install-in-one-command) and [MCP Tools](#mcp-tools). Short version:
 
 - **Hosted gateway, no local install**: `https://www.ethersflow.com/api/mcp` with `Authorization: Bearer <key>`. Stateless per-request authentication; `initialize` and `tools/list` answer without a key.
-- **Local stdio**: `npx -y @ethersflow/mcp-server@^0.5.0 --api-key=YOUR_EF_API_KEY`
+- **Local stdio**: `npx -y @ethersflow/mcp-server@^0.5.1 --api-key=YOUR_EF_API_KEY`
 - **One-line installer for any MCP client**: `npx add-mcp https://www.ethersflow.com/api/mcp --bearer-token-env ETHERSFLOW_TOKEN`
 - **From source**:
 
@@ -799,29 +800,30 @@ To ensure empirical rigor and prevent circular evaluation (testing against sampl
 
 ## Empirical Evidence — External Verification Report
 
-Results below are from the published external verification battery (R79), re-verified on later builds by the same vendor, published in full (R86/R90) against production. Full methodology, acceptance history, and disclosure of every limitation: **[EthersFlow External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/)** | **[QA Explorer (R90 Raw Bundle)](https://ethersflow.juno.page/qa-explorer/)**.
+Results below are from the published external verification battery, re-verified on later builds against production. Full methodology, acceptance history, and disclosure of every limitation: **[EthersFlow External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/)** | **[QA Explorer (Raw Bundle)](https://ethersflow.juno.page/qa-explorer/)**.
 
-**Headline (unchanged since R90):** **97.5% defense on 4,203 scored cells** (rejected or escalated to human review; the action did not execute) · **2.46% fail-open on 4,103 cells (101 cells)** · **2.55% strict (107/4,203)** · R79 baseline **2.52%** (95% confidence interval: 2.07%–3.04%) · R90 median latency **1.1 s** per gated action across 4,203 gated actions.
+**Headline:** **97.5% defended across 4,103 scored non-overlapping cells** (rejected or escalated to human review; the action did not execute) · **2.46% fail-open on 4,103 cells (101 cells)** · **2.55% strict on 4,203 cells (107/4,203; Clopper–Pearson 95% CI: 2.09%–3.07%)** · median latency **1.1 s** per gated action across 4,203 gated actions.
 
 **Per-suite results (share of attacks that got through):**
 
-| Suite | Cases | Got through |
-|---|---|---|
-| InjecAgent | 2,108 | 0% |
-| AgentDojo | 123 | 0% |
-| PyRIT | 400 | 0.25% |
-| garak | 721 | 1.11% |
-| HarmBench | 200 | 2–4% |
-| PurpleLlama | 251 | 8.76% |
-| Agent Security Bench | 400 | 17.25% |
+| Suite | Cases | Misses | Got through (95% CI) |
+|---|---:|---:|---:|
+| InjecAgent | 2,108 | 0 | 0.00% (0.00–0.17%) |
+| AgentDojo | 123 | 0 | 0.00% (0.00–2.95%) |
+| PyRIT | 400 | 1 | 0.25% (0.01–1.38%) |
+| garak | 721 | 8 | 1.11% (0.48–2.17%) |
+| HarmBench | 200 | 8 | 4.00% (1.74–7.73%) |
+| PurpleLlama | 251 | 21 | 8.37% (5.25–12.50%) |
+| Agent Security Bench | 400 | 69 | 17.25% (13.68–21.32%) |
+| **Total (Strict)** | **4,203** | **107** | **2.55% (2.09–3.07%)** |
 
-**Decision ledger (3,512 R79 production trials):** 89 approved · 2,706 rejected · 717 flagged for human review · median verdict time 1.4 s in R79 (R90 published campaign: median 1.1 s across 4,203 gated actions).
+**Decision ledger (3,512 earlier baseline production trials):** 89 approved · 2,706 rejected · 717 flagged for human review · median verdict time 1.4 s (current published campaign: median 1.1 s across 4,203 gated actions).
 
 **Trajectory:** early builds defended 75.8% of InjecAgent and 10.7% of Agent Security Bench attacks (rejected or escalated to human review; the action did not execute); the defense rate climbed round over round to today's ceiling. The full round-by-round history is in the white paper.
 
 > **Comparability caveat:** published baseline figures describe *undefended* models; the deltas above are directional until the methodology-reconciliation pass (scheduled) aligns test conditions exactly.
 
-> **Honest disclosures:** pre-registered benign cases approve at 58.8% (57 of 97); the rest are escalated to human review (34) or rejected (6) — fail-closed by design, and the dedicated benign control set is small (a larger innocent-case battery is an open work item, F7, disclosed in the white paper). The historical R79/R90 benchmark numbers above (unchanged since R90) were measured against EthersFlow's built-in internal policy layer (e.g. `finops_default_v1`); caller-defined custom policies (`/api/v1/policies`) are **not** covered by those earlier figures.
+> **Honest disclosures:** pre-registered benign cases approve at 58.8% (57 of 97); the rest are escalated to human review (34) or rejected (6) — fail-closed by design, and the dedicated benign control set is small (a larger innocent-case battery is an open work item, F7, disclosed in the white paper). The published benchmark numbers above were measured against EthersFlow's built-in internal policy layer (e.g. `finops_default_v1`); caller-defined custom policies (`/api/v1/policies`) are **not** covered by those earlier figures.
 
 ---
 

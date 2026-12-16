@@ -627,7 +627,22 @@
                       "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED"]
                     },
                     "verified": { "type": "boolean" },
-                    "action_eligible": { "type": "boolean" },
+                    "action_eligible": {
+                      "type": "boolean",
+                      "description": "Enforcement decision (true only when verdict is APPROVED). Do not branch on action_eligible when shadow_mode is true (enforced: false) — it reports what enforcement would decide, not a constraint on your system; branch on would_have_blocked for shadow telemetry and reporting."
+                    },
+                    "shadow_mode": {
+                      "type": "boolean",
+                      "description": "Present and true when the caller account is operating in Shadow Mode. In shadow mode the gate never blocks; it issues the verdict, records what it would have done, and returns enforced: false alongside would_have_blocked."
+                    },
+                    "enforced": {
+                      "type": "boolean",
+                      "description": "False in Shadow Mode; true (or omitted) when active blocking enforcement is enabled."
+                    },
+                    "would_have_blocked": {
+                      "type": "boolean",
+                      "description": "Present in Shadow Mode. True when enforcement would have blocked or escalated the action (verdict !== APPROVED). Branch on this field for shadow-mode reporting, logging, and pilot metrics."
+                    },
                     "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS"], "description": "FAST_PATH triggers ONLY when: (1) policy rules.fast_path_allowed !== false, zero custom rule violations, zero unmapped_rules, and zero custom_instructions/custom_personas; AND (2) either Read-Only Observability Fast-Path (preset in cybersecurity_auditor|general_adversarial|legal_citation, whitelisted read-only verb, zero external destination/egress/mutation, amount=0) OR FinOps Micro Fast-Path (preset=financial_compliance, clean safety screen, zero external destination/mutation, and micro-purchase <=$25 or reconciled PO/ticket/counterparty anchored <=$100)." },
                     "policy_fast_path": { "type": "boolean" },
                     "fast_path_ineligibility_reasons": {
