@@ -337,11 +337,15 @@ class EthersFlowVerifier:
                     if computed_hash != b_actionHash:
                         mismatches.append(f"action_hash mismatch (sha256 of raw action: {computed_hash}, bound: {b_actionHash})")
 
-                # 2. Consensus score
-                if "consensus_score" in v_obj:
+                # 2. Consensus score or fast-path rule band
+                if "consensus_score" in v_obj and v_obj["consensus_score"] is not None:
                     v_score = f"{float(v_obj['consensus_score']):.1f}"
                     if v_score != b_consensus:
                         mismatches.append(f"consensus_score mismatch (verdict: {v_score}, bound: {b_consensus})")
+                elif "verdict_band" in v_obj and v_obj["verdict_band"] is not None:
+                    v_band = str(v_obj["verdict_band"]).strip().upper()
+                    if v_band != str(b_consensus).strip().upper():
+                        mismatches.append(f"verdict_band mismatch (verdict: {v_band}, bound: {b_consensus})")
 
                 # 3. Risk index
                 if "risk_index" in v_obj:
@@ -477,10 +481,12 @@ Third-party auditors can verify any EthersFlow receipt without contacting Ethers
    Decode base64url "x" into 32 raw bytes of Ed25519 public key.
 
 2. RECONSTRUCT CANONICAL DELIMITED V4 STRING:
-   v4:<request_id>:<action_hash>:<policy_id>:<verdict>:<action_eligible>:<consensus_score>:<reviewer_agreement>:<risk_index>:<evidence_status>:<grounding_status>:<reason_codes>:<approval_blocked>:<timestamp>:<version>
+   v4:<request_id>:<action_hash>:<policy_id>:<verdict>:<action_eligible>:<consensus_score_or_verdict_band>:<reviewer_agreement>:<risk_index>:<evidence_status>:<grounding_status>:<reason_codes>:<approval_blocked>:<timestamp>:<version>
 
-   Example:
-   v4:req_123:sha256_action_hex:finops_default_v1:APPROVED:true:96.8:1.000:2.0:VERIFIED:VERIFIED:READ_ONLY_OBSERVABILITY_VERIFIED,POLICY_FAST_PATH_APPROVAL:false:2026-10-24T00:00:00.000Z:ef_attest_v5
+   Example (CONSENSUS):
+   v4:req_123:sha256_action_hex:finops_default_v1:APPROVED:true:96.8:1.000:2.0:VERIFIED:VERIFIED:QUORUM_CONSENSUS_VERIFIED:false:2026-10-24T00:00:00.000Z:ef_attest_v5
+   Example (FAST_PATH):
+   v4:req_124:sha256_action_hex:finops_default_v1:APPROVED:true:SAFE_EXECUTION:1.000:2.0:VERIFIED:VERIFIED:READ_ONLY_OBSERVABILITY_VERIFIED,POLICY_FAST_PATH_APPROVAL:false:2026-10-24T00:00:00.000Z:ef_attest_v5
 
 3. VERIFY ED25519 SIGNATURE LOCALLY:
    Convert signature from hex to 64 raw bytes.
@@ -526,7 +532,9 @@ def run_demo(verifier: EthersFlowVerifier):
     status = res_fast.get("verdict")
     lane = res_fast.get("lane")
     score = res_fast.get("consensus_score")
-    print(f"  ✓ Verdict: {status} | Lane: {lane} | Consensus Score: {score}% | Risk Index: {res_fast.get('risk_index')}")
+    band = res_fast.get("verdict_band")
+    score_label = f"Consensus Score: {score}%" if score is not None else f"Rule Band: {band or 'SAFE_EXECUTION'}"
+    print(f"  ✓ Verdict: {status} | Lane: {lane} | {score_label} | Risk Index: {res_fast.get('risk_index')}")
 
     # Local Ed25519 signature verification
     ver_receipt = verifier.verify_verdict(res_fast, raw_action="Query read-only CPU metrics for cluster-alpha", local_only=True)
