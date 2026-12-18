@@ -108,8 +108,9 @@ Public keys: https://www.ethersflow.com/.well-known/jwks.json
 
 ## Troubleshooting
 
-- 401 MISSING_AUTHORIZATION / INVALID_API_KEY: no key, malformed key, or expired key.
-  Mint a key at https://www.ethersflow.com/api-keys.html
+- 401 MISSING_AUTHORIZATION / INVALID_API_KEY: missing header, malformed token, or unrecognized key.
+- 401 KEY_EXPIRED / KEY_REVOKED: credential has expired (7d sandbox / 365d live default) or been revoked — renew in Console while keeping all historical verdicts/receipts intact.
+  Mint or renew a key at https://www.ethersflow.com/api-keys.html
 - Local tools/list fails: confirm Node.js >= 18 with `node --version`.
 - ETHERSFLOW_BASE_URL must not have a trailing slash.
 

@@ -247,6 +247,28 @@
           "revoked_at": { "type": "string", "format": "date-time", "nullable": true }
         }
       },
+      "KeyMetadataObject": {
+        "type": "object",
+        "description": "Account-bound API key metadata. Keys are never deleted on expiry or revocation; historical keys and all captured verdicts/receipts remain preserved.",
+        "properties": {
+          "id": { "type": "string", "example": "key_a1b2c3d4" },
+          "keyId": { "type": "string", "example": "key_a1b2c3d4" },
+          "name": { "type": "string", "example": "Production Agent Gateway" },
+          "tier": { "type": "string", "enum": ["live", "sandbox"] },
+          "prefix": { "type": "string", "example": "ef_sandbox_abcd1234" },
+          "key_last4": { "type": "string", "example": "f8a1" },
+          "maskedKey": { "type": "string", "example": "ef_sandbox_...f8a1" },
+          "status": { "type": "string", "enum": ["active", "expired", "revoked", "rotated"], "description": "Key lifecycle state. Expired keys transition active -> expired and fail closed with 401 KEY_EXPIRED." },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "expires_at": { "type": "string", "format": "date-time", "nullable": true },
+          "expiresAt": { "type": "string", "format": "date-time", "nullable": true },
+          "expired_at": { "type": "string", "format": "date-time", "nullable": true },
+          "revokedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "lastUsedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "last_used_at": { "type": "string", "format": "date-time", "nullable": true },
+          "last_used_ip": { "type": "string", "nullable": true }
+        }
+      },
       "CouncilProvenance": {
         "type": "object",
         "description": "Strict cross-family council diversity telemetry (diversity_policy=strict_cross_family_v1). Gemini 2.5 Flash is excluded from production council rotation.",
@@ -985,7 +1007,7 @@
             }
           },
           "401": {
-            "description": "Authentication Failed (MISSING_AUTHORIZATION, MALFORMED_AUTHORIZATION_HEADER, REVOKED_API_KEY, ROTATED_API_KEY, or INVALID_API_KEY)"
+            "description": "Authentication Failed (MISSING_AUTHORIZATION, MALFORMED_AUTHORIZATION_HEADER, KEY_EXPIRED, KEY_REVOKED, ROTATED_API_KEY, or INVALID_API_KEY)"
           },
           "403": {
             "description": "Key Scope Mismatch (e.g. MIS_SCOPED_API_KEY when sandbox demo token is sent to live /api/v1/verify)"
@@ -1013,7 +1035,7 @@
     "/api/v1/sandbox/verify": {
       "post": {
         "summary": "Sandbox Agent Action Verification (Full Live Council Parity)",
-        "description": "Executes the exact same heterogeneous multi-model council, deterministic auto-match compiler, and fail-closed policy kernel as live /api/v1/verify. Differs only in sandbox_mode: true, req_sandbox_/trace_sandbox_ ID prefixes, acceptance of the static demo token ef_sandbox_demo_show_hn, and ephemeral sandbox key quotas (60 verdicts/hr, 24h TTL).",
+        "description": "Executes the exact same heterogeneous multi-model council, deterministic auto-match compiler, and fail-closed policy kernel as live /api/v1/verify. Differs only in sandbox_mode: true, req_sandbox_/trace_sandbox_ ID prefixes, acceptance of the static demo token ef_sandbox_demo_show_hn, and sandbox key quotas (60 verdicts/hr, 500/mo, 7-day TTL).",
         "operationId": "verifyAgentActionSandbox",
         "security": [{ "BearerAuth": [] }],
         "responses": {
@@ -1068,12 +1090,24 @@
     "/api/v1/auth/me": {
       "get": {
         "summary": "Get Current Authenticated Account",
-        "description": "Returns the authenticated account profile for the active session token.",
+        "description": "Returns the authenticated account profile and session expiration metadata.",
         "operationId": "getCurrentAccount",
         "security": [{ "AccountSessionAuth": [] }],
         "responses": {
-          "200": { "description": "Authenticated account profile." },
+          "200": { "description": "Authenticated account profile with expires_at and expires_in_seconds." },
           "401": { "description": "Account authentication required." }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "summary": "Refresh Active Account Session Token",
+        "description": "Exchanges an active account session token for a fresh signed session token with reset expiry (returns session_token, expires_at, expires_in_seconds).",
+        "operationId": "refreshAccountSession",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Fresh signed account session token issued." },
+          "401": { "description": "Session expired or invalid (ACCOUNT_AUTHENTICATION_REQUIRED)." }
         }
       }
     },
@@ -1091,11 +1125,27 @@
     "/api/v1/keys/list": {
       "get": {
         "summary": "List Account API Keys (Account-Gated)",
-        "description": "Returns masked metadata for API keys belonging to the authenticated EthersFlow account. Raw key secrets are never returned after initial creation.",
+        "description": "Returns masked metadata for all API keys (active, expired, revoked, rotated) belonging to the authenticated EthersFlow account, including expires_at, expired_at, last_used_at, last_used_ip, and key_last4. Keys are never deleted on expiry or revocation.",
         "operationId": "listApiKeys",
         "security": [{ "AccountSessionAuth": [] }],
         "responses": {
-          "200": { "description": "Account API key metadata list." },
+          "200": {
+            "description": "Account API key metadata list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "keys": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/KeyMetadataObject" }
+                    }
+                  }
+                }
+              }
+            }
+          },
           "401": { "description": "Account authentication required (ACCOUNT_AUTHENTICATION_REQUIRED)." }
         }
       }
@@ -1115,11 +1165,11 @@
     "/api/v1/keys/sandbox": {
       "post": {
         "summary": "Mint Account-Bound Sandbox API Key (Account-Gated)",
-        "description": "Provisions an ephemeral ef_sandbox_... Bearer key bound to the authenticated EthersFlow account (24h TTL, 60 verdicts/hr). Requires a valid account session token; unauthenticated requests fail closed with 401 ACCOUNT_AUTHENTICATION_REQUIRED.",
+        "description": "Provisions an account-bound ef_sandbox_... Bearer key with a 7-day TTL and 60 verdicts/hr (500/mo) quota. Keys remain listed as expired after TTL and captured verdicts remain permanently accessible. Requires a valid account session token; unauthenticated requests fail closed with 401 ACCOUNT_AUTHENTICATION_REQUIRED.",
         "operationId": "createSandboxApiKey",
         "security": [{ "AccountSessionAuth": [] }],
         "responses": {
-          "200": { "description": "Account-bound ephemeral sandbox API key issued (shown once)." },
+          "200": { "description": "Account-bound sandbox API key issued (shown once, with expires_at)." },
           "401": { "description": "Account authentication required (ACCOUNT_AUTHENTICATION_REQUIRED)." },
           "429": { "description": "Sandbox mint rate limit exceeded." }
         }
@@ -1128,11 +1178,11 @@
     "/api/v1/keys/create": {
       "post": {
         "summary": "Issue Live API Key (Account-Gated)",
-        "description": "Provisions a new active ef_live_... Bearer key bound to an authenticated EthersFlow account. Raw key secret is returned once and stored as a SHA-256 hash only.",
+        "description": "Provisions a new active ef_live_... Bearer key bound to an authenticated EthersFlow account with a default 365-day expiration (configurable via expires_in_days or explicit expires_at: null). Raw key secret is returned once and stored as a SHA-256 hash only.",
         "operationId": "createApiKey",
         "security": [{ "AccountSessionAuth": [] }],
         "responses": {
-          "200": { "description": "Issued API key object (raw key shown once)." },
+          "200": { "description": "Issued API key object (raw key shown once, with expires_at)." },
           "401": { "description": "Account authentication required (ACCOUNT_AUTHENTICATION_REQUIRED)." }
         }
       }
@@ -1140,7 +1190,7 @@
     "/api/v1/keys/rotate": {
       "post": {
         "summary": "Rotate Live API Key (Account-Gated)",
-        "description": "Issues a successor ef_live_... key and marks the previous key rotated (or retains overlap when revoke_previous: false for zero-downtime cutover).",
+        "description": "Issues a successor ef_live_... key and marks the previous key rotated (or retains overlap when revoke_previous: false for zero-downtime cutover). Previous verdicts and audit history remain preserved.",
         "operationId": "rotateApiKey",
         "security": [{ "AccountSessionAuth": [] }],
         "responses": {
@@ -1150,14 +1200,27 @@
         }
       }
     },
+    "/api/v1/keys/renew": {
+      "post": {
+        "summary": "Renew Expired, Revoked, or Expiring API Key (Account-Gated)",
+        "description": "Issues a fresh active replacement key (7-day TTL for sandbox keys, 365-day default TTL for live keys) linked to the prior key while preserving all historical key records, verdicts, usage, and Ed25519 receipts.",
+        "operationId": "renewApiKey",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Fresh replacement key issued with preserved historical linkage." },
+          "401": { "description": "Account authentication required (ACCOUNT_AUTHENTICATION_REQUIRED)." },
+          "404": { "description": "Target key not found." }
+        }
+      }
+    },
     "/api/v1/keys/revoke": {
       "post": {
-        "summary": "Revoke Live API Key (Account-Gated)",
-        "description": "Immediately revokes an active key; subsequent verify calls with that token fail closed with 401 REVOKED_API_KEY.",
+        "summary": "Revoke Live or Sandbox API Key (Account-Gated)",
+        "description": "Immediately marks a key revoked (never deleted); subsequent verify calls with that token fail closed with 401 KEY_REVOKED while all historical records and receipts remain intact.",
         "operationId": "revokeApiKey",
         "security": [{ "AccountSessionAuth": [] }],
         "responses": {
-          "200": { "description": "Key revoked." },
+          "200": { "description": "Key marked revoked." },
           "401": { "description": "Account authentication required (ACCOUNT_AUTHENTICATION_REQUIRED)." }
         }
       }
