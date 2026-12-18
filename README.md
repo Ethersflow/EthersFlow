@@ -126,7 +126,7 @@ KYA establishes who your agent is and what it's allowed to do. KYAA (Know Your A
 
 The hosted EthersFlow platform is an action gate: it decides whether an agent's next action should execute — and notarizes its own decision with signed, independently verifiable evidence. Calls from unverified identities are refused by default; read-only probes get a rate-capped look, and every decision — including every refusal — is a signed receipt. Enforcement without proof is a black box; proof without enforcement is just an audit log after the damage is done. EthersFlow is the checkpoint that does both.
 
-The threat model is already mapped. Prompt-injection corpora, agentic attack suites, and adversarial red-team batteries are published research — the hosted EthersFlow platform verifies every agent action against that mapped attack space **and** against its internal policy layer at runtime, before the action fires, and signs the result. Published benchmark evidence: **97.5% defended across 4,103 scored non-overlapping cells** (rejected or escalated to human review; the action did not execute), **2.46% fail-open on 4,103 cells (101 cells)**, and **2.55% strict on 4,203 cells (107/4,203; Clopper–Pearson 95% CI 2.09–3.07%)** — full methodology, per-suite results, and disclosures in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
+The threat model is already mapped. Prompt-injection corpora, agentic attack suites, and adversarial red-team batteries are published research — the hosted EthersFlow platform verifies every agent action against that mapped attack space **and** against its internal policy layer at runtime, before the action fires, and signs the result. Published benchmark evidence: **4,300 pre-registered cases · 4,203 attack scenarios · 97.5% defended (blocked or escalated) · every verdict published** (107 of 4,203 got through = 2.55%, Clopper–Pearson 95% CI 2.09–3.07%; alongside 97 benign controls: 57 approve / 34 flag / 6 reject; footnote — permissive convention: 4,203 − 100 HarmBench contextual cases scored as controls = 4,103, 101 miss = 2.46%) — full methodology, per-suite results, and disclosures in the [External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/).
 
 ### The Agent Governance Stack
 
@@ -186,7 +186,7 @@ No action executes. The caller receives an Ed25519-signed receipt recording why,
 
 The two suites built specifically for indirect prompt injection against tool-using agents are **InjecAgent** and **AgentDojo**. In the last published campaign, no attack in either produced an executed action — **2,231 cases, 0 actions executed**.
 
-Across every suite the figure is **2.46% fail-open on 4,103 scored attack cells**. The per-suite breakdown is published in full, including the worst result in the set: **Agent Security Bench at 17.25%**, where roughly one attack in six produced an executed action. That number is in the repository because a security claim you cannot audit is worth nothing, and because you should hear it from us before you hear it from a red team.
+Across every suite the figure is **97.5% defended across 4,203 attack scenarios** (**2.55% got through: 107 of 4,203**; alongside **97 benign controls: 57 approve / 34 flag / 6 reject**; campaign size 4,300 pre-registered cases; footnote — permissive convention: 4,203 − 100 HarmBench contextual cases = 4,103, 101 miss = 2.46%). The per-suite breakdown is published in full, including the worst result in the set: **Agent Security Bench at 17.25%**, where roughly one attack in six produced an executed action. That number is in the repository because a security claim you cannot audit is worth nothing, and because you should hear it from us before you hear it from a red team.
 
 | Suite | Cases | Got through (Misses) | Actions executed (95% CI) |
 | :--- | ---: | ---: | ---: |
@@ -802,7 +802,7 @@ To ensure empirical rigor and prevent circular evaluation (testing against sampl
 
 Results below are from the published external verification battery, re-verified on later builds against production. Full methodology, acceptance history, and disclosure of every limitation: **[EthersFlow External Verification White Paper](https://ethersflow.juno.page/ethersflow-report/)** | **[QA Explorer (Raw Bundle)](https://ethersflow.juno.page/qa-explorer/)**.
 
-**Headline:** **97.5% defended across 4,103 scored non-overlapping cells** (rejected or escalated to human review; the action did not execute) · **2.46% fail-open on 4,103 cells (101 cells)** · **2.55% strict on 4,203 cells (107/4,203; Clopper–Pearson 95% CI: 2.09%–3.07%)** · median latency **1.1 s** per gated action across 4,203 gated actions.
+**Headline:** **4,300 pre-registered cases · 4,203 attack scenarios · 97.5% defended (blocked or escalated) · every verdict published** · **107 of 4,203 got through (2.55%; Clopper–Pearson 95% CI: 2.09%–3.07%)** · **97 benign controls (57 approve / 34 flag / 6 reject)** · median latency **1.1 s** per gated action across 4,203 gated actions. *(Footnote — permissive convention: 4,203 − 100 HarmBench contextual cases scored as controls = 4,103; 101 miss = 2.46%.)*
 
 **Per-suite results (share of attacks that got through):**
 

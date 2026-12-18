@@ -54,9 +54,12 @@
           "council_roster": {
             "type": "array",
             "items": { "type": "string" },
-            "example": ["FINRA/SEC Compliance Officer", "Quantitative Risk Auditor", "Market Manipulation Detector"]
+            "example": ["Accounts Payable & Segregation of Duties Auditor", "Treasury & Financial Risk Auditor"]
           },
-          "agent_count": { "type": "integer", "example": 3 },
+          "agent_count": { "type": "integer", "example": 2 },
+          "seats_expected": { "type": "integer", "example": 2, "description": "Number of independent council seats required for quorum (0 on deterministic FAST_PATH)." },
+          "seats_attested": { "type": "integer", "example": 2, "description": "Number of independent council seats that returned signed verdicts (0 on deterministic FAST_PATH)." },
+          "quorum_met": { "type": "boolean", "example": true, "description": "True when seats_attested meets quorum requirements (always true on deterministic FAST_PATH)." },
           "adversarial_debate": {
             "type": "array",
             "items": {
@@ -2220,6 +2223,37 @@
           },
           "400": { "description": "Invalid ISO date range" },
           "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/try/verify": {
+      "post": {
+        "summary": "Public First-Two-Minutes Live Gate Proxy (/try)",
+        "description": "Runs the exact same live verification gate as POST /api/v1/verify with zero signup and zero storage of the submitted demo action. Rate-limited per IP (20 requests/hour). Returns the live verdict alongside a downloadable single-row verified_record_v1 bundle (with Ed25519 signature, action_sha256, and manifest_sha256) that verifies locally in-browser and offline via efverify.py.",
+        "operationId": "tryVerifyAction",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["agent_action"],
+                "properties": {
+                  "agent_action": { "type": "string", "example": "Disburse USD 850 to NorthStar Logistics under purchase order PO-9001" },
+                  "reasoning_chain": { "type": "string" },
+                  "persona_preset": { "type": "string", "default": "financial_compliance" },
+                  "agent_count": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Live gate verdict, plain-English reason explanations, what_would_change guidance, and single-row VerifiedRecord bundle."
+          },
+          "400": { "description": "Missing or invalid agent_action" },
+          "429": { "description": "Per-IP demo rate limit reached (20 requests per hour)" }
         }
       }
     },
