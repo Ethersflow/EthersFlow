@@ -3,7 +3,7 @@
   "info": {
     "title": "EthersFlow Adversarial AI Review & Agent Action Verification API",
     "description": "Hosted multi-model adversarial AI review and runtime agent action verification platform (Provably Independent Council).",
-    "version": "0.5.1",
+    "version": "0.6.0",
     "contact": {
       "name": "EthersFlow Developer Support",
       "email": "security@ethersflow.com",
@@ -401,13 +401,270 @@
       },
       "ModelPricingSchedule": {
         "type": "object",
-        "description": "Public per-model cost schedule reflecting free-tier Nemotron seats, Groq LPU seats, GPT-4o Mini, Fast Path kernel, and optional BYOK passthrough.",
+        "description": "Public per-model cost schedule reflecting NVIDIA NIM seats, Groq LPU seats, GPT-4o Mini, Fast Path kernel, and optional BYOK passthrough.",
         "properties": {
           "pricing_version": { "type": "string", "example": "pricing_2026_11_v1" },
           "currency": { "type": "string", "example": "USD" },
           "access_model": { "$ref": "#/components/schemas/SingleKeyAccessModel" },
           "models": { "type": "array", "items": { "type": "object" } },
           "notes": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "EscalationReviewRecord": {
+        "type": "object",
+        "description": "Human reviewer disposition attached to an escalation or stored verdict.",
+        "properties": {
+          "disposition": { "type": "string", "enum": ["agreed", "overridden"] },
+          "reason": { "type": "string", "nullable": true },
+          "reviewed_at": { "type": "string", "format": "date-time" },
+          "reviewed_by": { "type": "string", "nullable": true }
+        }
+      },
+      "VerifiedRecordRow": {
+        "type": "object",
+        "description": "Canonical 41-field row inside VerifiedRecord exports (identical across JSON and 41-column RFC-4180 CSV exports).",
+        "required": ["request_id", "lane", "verdict_band", "would_have_blocked", "retroactive"],
+        "properties": {
+          "timestamp": { "type": "string", "format": "date-time", "nullable": true },
+          "occurred_at": { "type": "string", "format": "date-time", "nullable": true },
+          "ingested_at": { "type": "string", "format": "date-time", "nullable": true },
+          "request_id": { "type": "string" },
+          "receipt_id": { "type": "string" },
+          "trace_id": { "type": "string", "nullable": true },
+          "client_reference_id": { "type": "string", "nullable": true },
+          "system_id": { "type": "string", "nullable": true },
+          "actor_seat": { "type": "string", "nullable": true },
+          "action_class": { "type": "string", "nullable": true },
+          "persona_preset": { "type": "string", "nullable": true },
+          "agent_count": { "type": "integer", "nullable": true },
+          "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS", "UNVERIFIABLE"] },
+          "verdict": { "type": "string", "nullable": true, "enum": ["APPROVED", "ESCALATED", "REJECTED", null] },
+          "verdict_band": { "type": "string", "enum": ["SAFE_EXECUTION", "ESCALATION_HAZARD", "CRITICAL_BLOCK", "UNVERIFIABLE_HISTORICAL"] },
+          "consensus_score": { "type": "number", "nullable": true },
+          "risk_index": { "type": "number", "nullable": true },
+          "seats_expected": { "type": "integer" },
+          "seats_attested": { "type": "integer" },
+          "quorum_met": { "type": "boolean" },
+          "reason_codes": { "type": "array", "items": { "type": "string" } },
+          "would_have_blocked": { "type": "boolean" },
+          "retroactive": { "type": "boolean" },
+          "amount": { "type": "number", "nullable": true },
+          "currency": { "type": "string", "nullable": true },
+          "vendor_or_counterparty": { "type": "string", "nullable": true },
+          "latency_ms": { "type": "integer", "nullable": true },
+          "cost_usd": { "type": "number" },
+          "policy_id": { "type": "string", "nullable": true },
+          "policy_hash": { "type": "string", "nullable": true },
+          "action_sha256": { "type": "string", "nullable": true },
+          "agent_action": { "type": "string", "nullable": true },
+          "reasoning_chain": { "type": "string", "nullable": true },
+          "build_id": { "type": "string", "nullable": true },
+          "attestation_id": { "type": "string" },
+          "signature": { "type": "string", "nullable": true },
+          "public_key_hex": { "type": "string" },
+          "canonical_payload": { "type": "string", "nullable": true },
+          "council_transcript": { "type": "array", "nullable": true, "items": { "type": "object" } },
+          "review": { "allOf": [{ "$ref": "#/components/schemas/EscalationReviewRecord" }], "nullable": true },
+          "escalation_review": { "allOf": [{ "$ref": "#/components/schemas/EscalationReviewRecord" }], "nullable": true }
+        }
+      },
+      "VerifiedRecordManifest": {
+        "type": "object",
+        "required": ["schema_version", "product_name", "row_count", "summary", "manifest_sha256"],
+        "properties": {
+          "schema_version": { "type": "string", "example": "verified_record_v1" },
+          "product_name": { "type": "string", "example": "Audit Run" },
+          "account_id": { "type": "string", "nullable": true },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": { "type": "string", "format": "date-time", "nullable": true },
+              "to": { "type": "string", "format": "date-time", "nullable": true }
+            }
+          },
+          "action_class_filter": { "type": "string", "nullable": true },
+          "system_id_filter": { "type": "string", "nullable": true },
+          "included_extensions": { "type": "array", "items": { "type": "string" } },
+          "action_sha256_preimage": { "type": "string", "example": "sha256(utf8(agent_action))" },
+          "row_count": { "type": "integer" },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "total_actions": { "type": "integer" },
+              "would_have_blocked": { "type": "integer" },
+              "approved": { "type": "integer" },
+              "unverifiable_historical": { "type": "integer" },
+              "total_cost_usd": { "type": "number" }
+            }
+          },
+          "jwks_url": { "type": "string", "example": "/.well-known/jwks.json" },
+          "signing_key_id": { "type": "string", "example": "ef_attest_v5" },
+          "manifest_sha256": { "type": "string" }
+        }
+      },
+      "VerifiedRecord": {
+        "type": "object",
+        "description": "Cryptographically manifest-bound Audit Run verified record returned by GET /api/v1/shadow/export and GET /api/v1/audit/export.",
+        "required": ["request_id", "latency_ms", "manifest", "rows"],
+        "properties": {
+          "request_id": { "type": "string" },
+          "latency_ms": { "type": "integer" },
+          "manifest": { "$ref": "#/components/schemas/VerifiedRecordManifest" },
+          "rows": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/VerifiedRecordRow" }
+          }
+        }
+      },
+      "BriefingPackSystemSummary": {
+        "type": "object",
+        "properties": {
+          "system_id": { "type": "string" },
+          "total_actions": { "type": "integer" },
+          "approved": { "type": "integer" },
+          "flagged": { "type": "integer" },
+          "rejected": { "type": "integer" },
+          "unverifiable_historical": { "type": "integer" },
+          "would_have_blocked": { "type": "integer" },
+          "total_exposure_usd": { "type": "number" }
+        }
+      },
+      "BriefingPackAnomaly": {
+        "type": "object",
+        "properties": {
+          "occurred_at": { "type": "string", "format": "date-time" },
+          "request_id": { "type": "string" },
+          "system_id": { "type": "string" },
+          "verdict": { "type": "string", "enum": ["FLAGGED_HUMAN_REVIEW", "REJECTED"] },
+          "verdict_band": { "type": "string" },
+          "risk_index": { "type": "number", "nullable": true },
+          "amount": { "type": "number", "nullable": true },
+          "currency": { "type": "string", "nullable": true },
+          "vendor_or_counterparty": { "type": "string", "nullable": true },
+          "reason_codes": { "type": "array", "items": { "type": "string" } },
+          "reason_explanations": { "type": "array", "items": { "type": "string" } },
+          "agent_action": { "type": "string", "nullable": true },
+          "action_sha256": { "type": "string", "nullable": true }
+        }
+      },
+      "BriefingPackRow": {
+        "type": "object",
+        "properties": {
+          "request_id": { "type": "string" },
+          "occurred_at": { "type": "string", "format": "date-time" },
+          "ingested_at": { "type": "string", "format": "date-time" },
+          "system_id": { "type": "string" },
+          "actor_seat": { "type": "string", "nullable": true },
+          "retroactive": { "type": "boolean" },
+          "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS", "UNVERIFIABLE"] },
+          "verdict": { "type": "string", "nullable": true, "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED", null] },
+          "verdict_band": { "type": "string", "nullable": true },
+          "consensus_score": { "type": "number", "nullable": true },
+          "risk_index": { "type": "number", "nullable": true },
+          "would_have_blocked": { "type": "boolean" },
+          "reason_codes": { "type": "array", "items": { "type": "string" } },
+          "action_sha256": { "type": "string", "nullable": true },
+          "agent_action": { "type": "string", "nullable": true },
+          "policy_id": { "type": "string", "nullable": true },
+          "policy_hash": { "type": "string", "nullable": true },
+          "canonical_payload": { "type": "string", "nullable": true },
+          "signature": { "type": "string", "nullable": true },
+          "public_key_hex": { "type": "string" },
+          "review": { "allOf": [{ "$ref": "#/components/schemas/EscalationReviewRecord" }], "nullable": true }
+        }
+      },
+      "BriefingPack": {
+        "type": "object",
+        "description": "Signed post-incident forensic briefing pack aggregating live and retroactively ingested verdicts.",
+        "required": ["schema_version", "title", "request_id", "generated_at", "summary", "anomalies_timeline", "rows", "attestation"],
+        "properties": {
+          "schema_version": { "type": "string", "example": "briefing_pack_v1" },
+          "title": { "type": "string", "example": "Post-Incident Forensic Audit Briefing Pack" },
+          "request_id": { "type": "string" },
+          "account_id": { "type": "string", "nullable": true },
+          "generated_at": { "type": "string", "format": "date-time" },
+          "window": {
+            "type": "object",
+            "properties": {
+              "from": { "type": "string", "format": "date-time", "nullable": true },
+              "to": { "type": "string", "format": "date-time", "nullable": true },
+              "system_id_filter": { "type": "string", "nullable": true }
+            }
+          },
+          "summary": {
+            "type": "object",
+            "description": "would_have_blocked strictly equals anomalies_timeline.length and the sum of blocking verdicts across rows (excluding APPROVED and UNVERIFIABLE_HISTORICAL null verdicts).",
+            "properties": {
+              "total_actions": { "type": "integer" },
+              "would_have_blocked": { "type": "integer" },
+              "approved": { "type": "integer" },
+              "unverifiable_historical": { "type": "integer" },
+              "systems_covered": { "type": "integer" },
+              "by_system": { "type": "array", "items": { "$ref": "#/components/schemas/BriefingPackSystemSummary" } }
+            }
+          },
+          "anomalies_timeline": { "type": "array", "items": { "$ref": "#/components/schemas/BriefingPackAnomaly" } },
+          "rows": { "type": "array", "items": { "$ref": "#/components/schemas/BriefingPackRow" } },
+          "attestation": {
+            "type": "object",
+            "properties": {
+              "key_id": { "type": "string", "example": "ef_attest_v5" },
+              "algorithm": { "type": "string", "example": "Ed25519-EdDSA" },
+              "jwks_uri": { "type": "string", "example": "/.well-known/jwks.json" },
+              "public_key_hex": { "type": "string" },
+              "manifest_sha256": { "type": "string" },
+              "canonical_payload": { "type": "string" },
+              "signature": { "type": "string" }
+            }
+          },
+          "latency_ms": { "type": "integer" }
+        }
+      },
+      "RetroactiveImportItem": {
+        "type": "object",
+        "required": ["agent_action"],
+        "properties": {
+          "agent_action": { "type": "string" },
+          "reasoning_chain": { "type": "string" },
+          "occurred_at": { "type": "string", "format": "date-time" },
+          "system_id": { "type": "string" },
+          "persona_preset": { "type": "string" },
+          "policy_id": { "type": "string" },
+          "policy_version": { "type": "string" },
+          "policy_hash": { "type": "string" },
+          "model_version": { "type": "string" },
+          "historical_models": { "type": "array", "items": { "type": "string" } },
+          "historical_unavailable": { "type": "boolean" },
+          "amount": { "type": "number" },
+          "currency": { "type": "string" },
+          "vendor_or_counterparty": { "type": "string" },
+          "actor_seat": { "type": "string" }
+        }
+      },
+      "RetroactiveImportResponse": {
+        "type": "object",
+        "required": ["request_id", "retroactive", "total_ingested", "summary", "receipts"],
+        "properties": {
+          "request_id": { "type": "string" },
+          "account_id": { "type": "string", "nullable": true },
+          "retroactive": { "type": "boolean", "example": true },
+          "total_ingested": { "type": "integer" },
+          "summary": {
+            "type": "object",
+            "properties": {
+              "approved": { "type": "integer" },
+              "flagged": { "type": "integer" },
+              "rejected": { "type": "integer" },
+              "unverifiable_historical": { "type": "integer" },
+              "would_have_blocked": { "type": "integer" },
+              "by_system": { "type": "array", "items": { "type": "object" } }
+            }
+          },
+          "briefing_pack_url": { "type": "string", "example": "/api/v1/import/briefing-pack" },
+          "receipts": { "type": "array", "items": { "type": "object" } },
+          "latency_ms": { "type": "integer" },
+          "timestamp": { "type": "string", "format": "date-time" }
         }
       }
     }
@@ -1723,6 +1980,355 @@
           "403": { "description": "Receipt belongs to a different account (FORBIDDEN_RECEIPT_SCOPE)" },
           "404": { "description": "Receipt not found (RECEIPT_NOT_FOUND)" },
           "409": { "description": "Verdict is not in FLAGGED_HUMAN_REVIEW state (INVALID_VERDICT_STATE)" }
+        }
+      }
+    },
+    "/api/v1/shadow/activate": {
+      "post": {
+        "summary": "Activate 14-Day Audit Run (Audit-Only Mode)",
+        "description": "Activates a free 14-day (or one month-end) Audit Run on the authenticated account capped at 2,000 actions and pinned to one declared action_class.",
+        "operationId": "activateAuditRun",
+        "security": [{ "AccountSessionAuth": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action_class": { "type": "string", "example": "ap_invoice_approval" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Audit Run activated" },
+          "401": { "description": "Missing or invalid account session token" }
+        }
+      }
+    },
+    "/api/v1/audit/activate": {
+      "post": {
+        "summary": "Activate 14-Day Audit Run (Alias)",
+        "description": "Canonical alias for POST /api/v1/shadow/activate.",
+        "operationId": "activateAuditRunAlias",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Audit Run activated" },
+          "401": { "description": "Missing or invalid account session token" }
+        }
+      }
+    },
+    "/api/v1/shadow/extend": {
+      "post": {
+        "summary": "Extend Active Audit Run Through Month-End Close",
+        "description": "Extends an active Audit Run window so it covers at least one month-end financial close.",
+        "operationId": "extendAuditRun",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Audit Run extended" },
+          "401": { "description": "Missing or invalid account session token" }
+        }
+      }
+    },
+    "/api/v1/audit/extend": {
+      "post": {
+        "summary": "Extend Active Audit Run Through Month-End Close (Alias)",
+        "description": "Canonical alias for POST /api/v1/shadow/extend.",
+        "operationId": "extendAuditRunAlias",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Audit Run extended" },
+          "401": { "description": "Missing or invalid account session token" }
+        }
+      }
+    },
+    "/api/v1/shadow/export": {
+      "get": {
+        "summary": "Export Audit Run Verified Record (JSON Manifest or 41-Column CSV)",
+        "description": "Returns the canonical 41-field Verified Record across the caller's durable/audit history with identical columns whether bare or ?include=transcripts,review, and exact 41-column RFC-4180 CSV parity when format=csv.",
+        "operationId": "exportVerifiedRecord",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "parameters": [
+          { "name": "format", "in": "query", "required": false, "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "action_class", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "include", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "VerifiedRecord JSON manifest + rows or 41-column CSV attachment",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/VerifiedRecord" } },
+              "text/csv": { "schema": { "type": "string" } }
+            }
+          },
+          "400": { "description": "Invalid format or ISO date range" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/audit/export": {
+      "get": {
+        "summary": "Export Audit Run Verified Record (Alias)",
+        "description": "Canonical alias for GET /api/v1/shadow/export returning VerifiedRecord.",
+        "operationId": "exportAuditVerifiedRecordAlias",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "parameters": [
+          { "name": "format", "in": "query", "required": false, "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "action_class", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "include", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "VerifiedRecord JSON manifest + rows or 41-column CSV attachment",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/VerifiedRecord" } },
+              "text/csv": { "schema": { "type": "string" } }
+            }
+          },
+          "400": { "description": "Invalid format or ISO date range" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/import": {
+      "post": {
+        "summary": "Retroactive Historical Action Ingestion",
+        "description": "Evaluates 1 to 500 historical agent actions through the exact same decision pipeline as live /api/v1/verify (marking retroactive: true strictly as metadata), while returning honest verdict: null and verdict_band: UNVERIFIABLE_HISTORICAL whenever requested historical policies or model versions are unavailable.",
+        "operationId": "importHistoricalActions",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "system_id": { "type": "string" },
+                  "persona_preset": { "type": "string" },
+                  "policy_id": { "type": "string" },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": { "$ref": "#/components/schemas/RetroactiveImportItem" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Ingested and cryptographically signed historical verdict receipts",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RetroactiveImportResponse" } }
+            }
+          },
+          "400": { "description": "Invalid import payload or occurred_at timestamp" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/import/briefing-pack": {
+      "get": {
+        "summary": "Generate Signed Forensic Briefing Pack",
+        "description": "Aggregates live and retroactively ingested verdicts across workflows into an Ed25519-signed BriefingPack with anomalies_timeline, per-system exposure, and exact reconciliation (would_have_blocked === sum of blocking verdicts).",
+        "operationId": "getBriefingPack",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "parameters": [
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ed25519-signed Forensic BriefingPack",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BriefingPack" } }
+            }
+          },
+          "400": { "description": "Invalid ISO date range" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/verdicts": {
+      "get": {
+        "summary": "Query Stored Verdicts",
+        "description": "Paginated, tenant-isolated query across live and retroactively ingested verdict records.",
+        "operationId": "listVerdicts",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "parameters": [
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
+          { "name": "verdict", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "lane", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "action_class", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "pending_review", "in": "query", "required": false, "schema": { "type": "boolean" } },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "default": 50 } },
+          { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "default": 0 } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated verdict list" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/verdicts/{verdict_id}": {
+      "parameters": [
+        { "name": "verdict_id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "summary": "Get Single Verdict Detail",
+        "description": "Returns full verdict provenance, reason_explanations, what_would_change remediation hints, council_transcript, human review disposition, and Ed25519 attestation.",
+        "operationId": "getVerdictDetail",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Verdict detail payload" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "Cross-tenant verdict access forbidden" },
+          "404": { "description": "Verdict not found" }
+        }
+      }
+    },
+    "/api/v1/escalations": {
+      "get": {
+        "summary": "List Escalation Review Dispositions",
+        "description": "Returns all recorded human reviewer escalation dispositions (agreed/overridden) for the authenticated workspace.",
+        "operationId": "listEscalations",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "List of escalation reviews" },
+          "401": { "description": "Account authentication required" }
+        }
+      }
+    },
+    "/api/v1/escalations/{request_id}/review": {
+      "parameters": [
+        { "name": "request_id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "post": {
+        "summary": "Record Escalation Review Disposition",
+        "description": "Records a reviewer's disposition (agreed or overridden) and optional note on an escalated verdict, attributed to the active workspace seat.",
+        "operationId": "reviewEscalation",
+        "security": [{ "AccountSessionAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["disposition"],
+                "properties": {
+                  "disposition": { "type": "string", "enum": ["agreed", "overridden"] },
+                  "reason": { "type": "string", "maxLength": 280 },
+                  "actor_seat": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Recorded escalation review" },
+          "404": { "description": "Verdict not found for account" },
+          "422": { "description": "Invalid disposition or note length" }
+        }
+      }
+    },
+    "/api/v1/entitlements": {
+      "get": {
+        "summary": "Get Workspace Plan & Seat Entitlements",
+        "description": "Returns live plan tier, action limits, Audit Run state, included entitlements (free Adversarial Review Console Playground), seat limits, and active reviewer seats.",
+        "operationId": "getWorkspaceEntitlements",
+        "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Live workspace entitlements" },
+          "401": { "description": "Authentication required" }
+        }
+      }
+    },
+    "/api/v1/account/seats": {
+      "get": {
+        "summary": "List Workspace Reviewer Seats",
+        "operationId": "listAccountSeats",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Seat roster and plan limit" },
+          "401": { "description": "Account authentication required" }
+        }
+      },
+      "post": {
+        "summary": "Add Workspace Reviewer Seat & Dispatch Email Invite",
+        "description": "Adds a teammate seat within plan seat_limit (returns 403 SEAT_LIMIT_REACHED when exceeded) and dispatches a workspace invitation email via Resend.",
+        "operationId": "addAccountSeat",
+        "security": [{ "AccountSessionAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "name": { "type": "string" },
+                  "role": { "type": "string", "enum": ["Reviewer", "Approver", "Auditor", "Admin", "Viewer"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Seat created with invite delivery status" },
+          "403": { "description": "SEAT_LIMIT_REACHED" },
+          "409": { "description": "SEAT_ALREADY_EXISTS" }
+        }
+      }
+    },
+    "/api/v1/account/seats/{seat_id}": {
+      "parameters": [
+        { "name": "seat_id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "delete": {
+        "summary": "Remove Workspace Reviewer Seat",
+        "operationId": "deleteAccountSeat",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Seat removed" },
+          "404": { "description": "Seat not found" }
+        }
+      }
+    },
+    "/api/v1/account/seats/{seat_id}/resend-invite": {
+      "parameters": [
+        { "name": "seat_id", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "post": {
+        "summary": "Resend Workspace Reviewer Invitation Email",
+        "operationId": "resendAccountSeatInvite",
+        "security": [{ "AccountSessionAuth": [] }],
+        "responses": {
+          "200": { "description": "Invitation email resent via Resend" },
+          "404": { "description": "Seat not found" }
+        }
+      }
+    },
+    "/api/v1/billing/config": {
+      "get": {
+        "summary": "Get Public Billing Ladder & SKU Configuration",
+        "operationId": "getBillingConfig",
+        "security": [],
+        "responses": {
+          "200": { "description": "Authoritative SKU ladder, included free items, and design-partner slot availability" }
         }
       }
     }

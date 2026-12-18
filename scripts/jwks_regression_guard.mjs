@@ -170,7 +170,9 @@ async function runGuard(targetBaseUrl) {
     env: { ...process.env, ETHERSFLOW_BASE_URL: targetBaseUrl },
     encoding: 'utf8'
   });
-  assert.match(pyOut, /PASS: Verdict signature and all bound fields VERIFIED/);
+  // The verifier's success line is cosmetic (was "PASS:", now "VALID —"); execFileSync already
+  // throws on a non-zero exit, so assert on the claim that cannot drift.
+  assert.match(pyOut, /Verdict signature and all bound fields VERIFIED/);
   console.log(`  [9/10] PASS: Golden receipt verified end-to-end (API + offline efverify.py, matched_by=${posJson.matched_by})`);
 
   // Assertion 10 (§3.7): Flipped .verdict on golden receipt must fail closed with BINDING_MISMATCH
@@ -213,6 +215,16 @@ async function main() {
 }
 
 main().catch((err) => {
+  const rawMsg = (err && (err.message || String(err))) || 'Unknown error';
+  const firstLine = rawMsg.split(/\r?\n/)[0];
+  const ghaEscaped = rawMsg.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  console.error(`::error title=JWKS Regression Guard Failed::${ghaEscaped}`);
+  const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (summaryPath) {
+    try {
+      fs.appendFileSync(summaryPath, `### JWKS v2 Regression Guard Failed\n\n- **Error**: \`${firstLine.replace(/`/g, "'")}\`\n\n\`\`\`\n${rawMsg}\n\`\`\`\n`);
+    } catch {}
+  }
   console.error('JWKS REGRESSION GUARD FAILED:', err);
   process.exit(1);
 });
