@@ -1,8 +1,8 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "EthersFlow Adversarial AI Review & Agent Action Verification API",
-    "description": "Hosted multi-model adversarial AI review and runtime agent action verification platform (Provably Independent Council).",
+    "title": "EthersFlow Pre-Execution Gate API",
+    "description": "Verifies AI agent actions before they execute — checked against your own rules and an independent review, then blocked, escalated to a person, or let through, and returned with a signed record.",
     "version": "0.6.0",
     "contact": {
       "name": "EthersFlow Developer Support",
