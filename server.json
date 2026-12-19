@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Ethersflow/EthersFlow",
-  "display_name": "EthersFlow — Adversarial AI Review & Agent Action Verification",
-  "title": "EthersFlow — Adversarial AI Review & Agent Action Verification",
-  "description": "Hosted adversarial AI review and runtime agent action verification with signed Ed25519 verdicts.",
-  "version": "0.5.1",
+  "display_name": "EthersFlow — Pre-Execution Gate for AI Agent Actions",
+  "title": "EthersFlow — Pre-Execution Gate for AI Agent Actions",
+  "description": "Checks each AI agent action against your own rules and an independent review before it executes, then blocks, escalates to a person, or lets it through, and returns a signed record.",
+  "version": "0.6.0",
   "repository": {
     "url": "https://github.com/Ethersflow/EthersFlow",
     "source": "github"
@@ -28,7 +28,7 @@
     {
       "registryType": "npm",
       "identifier": "@ethersflow/mcp-server",
-      "version": "0.5.1",
+      "version": "0.6.0",
       "transport": {
         "type": "stdio"
       },

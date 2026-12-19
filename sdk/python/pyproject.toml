@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ethersflow"
-version = "0.5.1"
-description = "Python SDK and LangChain tool wrapper for the hosted EthersFlow adversarial AI review and runtime agent action verification platform."
+version = "0.6.0"
+description = "Python SDK and LangChain tool wrapper for the EthersFlow pre-execution gate for AI agent actions."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "EthersFlow Inc.", email = "dev@ethersflow.com" }]

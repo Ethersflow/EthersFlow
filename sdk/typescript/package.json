@@ -1,7 +1,7 @@
 {
   "name": "@ethersflow/sdk",
-  "version": "0.5.1",
-  "description": "TypeScript SDK and Cloudflare Worker helpers for the hosted EthersFlow adversarial AI review and runtime agent action verification platform.",
+  "version": "0.6.0",
+  "description": "TypeScript SDK for the EthersFlow pre-execution gate for AI agent actions.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [

@@ -4,7 +4,7 @@ Pre-execution security gate for AI agent actions. Blocks prompt-injected tool ca
 
 > Also described as our **agent action verification layer (KYAA)**. This repository holds the open-source developer surfaces for the hosted EthersFlow platform: the MCP server, REST clients, Python and TypeScript SDKs, and the offline receipt verifier. The hosted multi-model review and policy engine is operated by EthersFlow and is not included here.
 
-[![API Status](https://img.shields.io/badge/API-0.5.1-brightgreen.svg)](https://www.ethersflow.com)
+[![API Status](https://img.shields.io/badge/API-0.6.0-brightgreen.svg)](https://www.ethersflow.com)
 [![MCP Server](https://img.shields.io/badge/MCP_Server-GitHub%20Direct-blue.svg)](mcp-server/README.md)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-Listed-blue)](https://registry.modelcontextprotocol.io)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -32,7 +32,7 @@ claude mcp add --transport http ethersflow https://www.ethersflow.com/api/mcp \
 **Local stdio** (Claude Desktop and anything that spawns a process):
 
 ```bash
-npx -y @ethersflow/mcp-server@^0.5.1 --api-key=YOUR_EF_API_KEY
+npx -y @ethersflow/mcp-server@^0.6.0 --api-key=YOUR_EF_API_KEY
 ```
 
 **Cursor** — `.cursor/mcp.json`:
@@ -69,7 +69,7 @@ npx -y @ethersflow/mcp-server@^0.5.1 --api-key=YOUR_EF_API_KEY
   "mcpServers": {
     "ethersflow": {
       "command": "npx",
-      "args": ["-y", "@ethersflow/mcp-server@^0.5.1"],
+      "args": ["-y", "@ethersflow/mcp-server@^0.6.0"],
       "env": {
         "ETHERSFLOW_TOKEN": "YOUR_EF_API_KEY",
         "ETHERSFLOW_BASE_URL": "https://www.ethersflow.com"
@@ -211,7 +211,7 @@ Prompt-injection defense is one input to the verdict, not the whole product. It 
 
 EthersFlow operates a dual-lane execution engine balancing rapid determinism with multi-model adversarial deliberation:
 
-| Execution Lane | Measured Latency (v0.5.1) | Mechanism | Guarantee & Finality |
+| Execution Lane | Measured Latency (v0.6.0) | Mechanism | Guarantee & Finality |
 | :--- | :--- | :--- | :--- |
 | **Policy Fast Path (`FAST_PATH`)** | **4 – 11 ms** (kernel) / **~126 ms** (edge p50) | Deterministic safety kernel & catalog matcher (clean read-only observability or reconciled micro-expense <= $100 with approved vendor & operational ticket anchor). Returns `fast_path_ineligibility_reasons: []`. | `POLICY_FAST_PATH_APPROVAL` |
 | **Idempotent Replay** | **3.2 – 4.5 ms** | Milliseconds-class deduplication on repeated `idempotency_key` and action hash. | `replayed: true` |
@@ -222,7 +222,7 @@ Measured across the published benchmark campaign (4,203 gated actions; median 1.
 
 > **Structuring Defense & Automatic Escalation**: To prevent autonomous agents from splitting large operations into multiple micro-transactions to bypass policy controls, requests that exceed safety thresholds or exhibit anomalous frequency automatically escalate from the deterministic `FAST_PATH` to the multi-model `CONSENSUS` lane.
 >
-> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.5.1)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
+> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.6.0)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
 
 ---
 
@@ -250,7 +250,7 @@ EthersFlow unifies audit compliance with strict data privacy through a **receipt
   Authorized audit teams can retrieve or delete receipts using `GET /api/v1/receipts/{verdict_id}` and `DELETE /api/v1/receipts/{verdict_id}`.
 ---
 
-## Canonical Policies, Custom Policy CRUD & Provably Independent Council (v0.5.1)
+## Canonical Policies, Custom Policy CRUD & Provably Independent Council (v0.6.0)
 
 Every EthersFlow decision receipt binds a canonical or caller-defined `policy_id` and SHA-256 `policy_hash` across both top-level metadata (`receipt.policy_id`, `receipt.policy_current`) and the signed configuration tuple (`receipt.receipt_v2.config_tuple.policy_id`).
 
@@ -378,7 +378,7 @@ python efverify.py verify "Transfer 5000 USDC to wallet 0x9f for smart contract 
 The full install matrix, client configs and tool schemas live at the top of this file — [Install in one command](#install-in-one-command) and [MCP Tools](#mcp-tools). Short version:
 
 - **Hosted gateway, no local install**: `https://www.ethersflow.com/api/mcp` with `Authorization: Bearer <key>`. Stateless per-request authentication; `initialize` and `tools/list` answer without a key.
-- **Local stdio**: `npx -y @ethersflow/mcp-server@^0.5.1 --api-key=YOUR_EF_API_KEY`
+- **Local stdio**: `npx -y @ethersflow/mcp-server@^0.6.0 --api-key=YOUR_EF_API_KEY`
 - **One-line installer for any MCP client**: `npx add-mcp https://www.ethersflow.com/api/mcp --bearer-token-env ETHERSFLOW_TOKEN`
 - **From source**:
 

@@ -1,8 +1,8 @@
 {
   "name": "@ethersflow/mcp-server",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "mcpName": "io.github.Ethersflow/EthersFlow",
-  "description": "MCP server for the hosted EthersFlow adversarial AI review and runtime agent action verification platform.",
+  "description": "MCP server for the EthersFlow pre-execution gate for AI agent actions.",
   "type": "module",
   "main": "index.js",
   "bin": {
