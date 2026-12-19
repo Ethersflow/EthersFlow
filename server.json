@@ -3,7 +3,7 @@
   "name": "io.github.Ethersflow/EthersFlow",
   "display_name": "EthersFlow — Pre-Execution Gate for AI Agent Actions",
   "title": "EthersFlow — Pre-Execution Gate for AI Agent Actions",
-  "description": "Checks each AI agent action against your own rules and an independent review before it executes, then blocks, escalates to a person, or lets it through, and returns a signed record.",
+  "description": "Checks each AI agent action against your own rules and an independent review, then signs the record.",
   "version": "0.6.0",
   "repository": {
     "url": "https://github.com/Ethersflow/EthersFlow",
