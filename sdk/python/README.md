@@ -1,5 +1,10 @@
 # EthersFlow Python SDK
 
+[![PyPI version](https://img.shields.io/pypi/v/ethersflow.svg)](https://pypi.org/project/ethersflow/)
+[![Downloads](https://static.pepy.tech/badge/ethersflow)](https://pepy.tech/project/ethersflow)
+
+*Downloads are all-time and include mirrors; not unique users.*
+
 Official Python client and LangChain integration wrapper for the hosted **EthersFlow** adversarial AI review and runtime agent action verification platform.
 
 ## Installation

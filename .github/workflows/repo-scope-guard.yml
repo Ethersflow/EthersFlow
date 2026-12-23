@@ -30,8 +30,10 @@ jobs:
           jwks-v2/staging_rotation_evidence/post_rotation_jwks_history.sha256
           jwks-v2/staging_rotation_evidence/pre_rotation_receipt.json
           jwks-v2/staging_rotation_evidence/rehearsal_revisions.json
+          lib/durable_store.mjs
           lib/gateway_v050.mjs
           lib/jwks_v2.mjs
+          lib/provider_resilience.mjs
           llms-install.md
           package.json
           scripts/auth_smoke_test.mjs
@@ -41,7 +43,6 @@ jobs:
           scripts/stamp_r90_bundle_history.mjs
           server.json
           server.mjs
-          smithery.yaml
           mcp-server/.env.example
           mcp-server/Dockerfile
           mcp-server/README.md

@@ -1,5 +1,7 @@
 # @ethersflow/sdk
 
+[![npm version](https://img.shields.io/npm/v/@ethersflow/sdk.svg)](https://www.npmjs.com/package/@ethersflow/sdk)
+
 Official TypeScript SDK and Cloudflare Worker middleware for the hosted **EthersFlow** adversarial AI review and runtime agent action verification platform.
 
 ## Installation

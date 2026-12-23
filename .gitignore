@@ -13,7 +13,6 @@
 !/efverify.py
 !/llms-install.md
 !/server.json
-!/smithery.yaml
 
 # Workflows
 !/.github
@@ -62,8 +61,10 @@
 # Key-storage hardening, JWKS v2 runtime helpers & regression guard
 !/lib
 /lib/*
+!/lib/durable_store.mjs
 !/lib/gateway_v050.mjs
 !/lib/jwks_v2.mjs
+!/lib/provider_resilience.mjs
 
 !/jwks-v2
 !/jwks-v2/**

@@ -4,6 +4,8 @@
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-Ethersflow%2FEthersFlow-blue.svg)](https://github.com/Ethersflow/EthersFlow)
 [![npm version](https://img.shields.io/npm/v/@ethersflow/mcp-server.svg)](https://www.npmjs.com/package/@ethersflow/mcp-server)
+[![mcp.so](https://img.shields.io/badge/mcp.so-Listed-4F39F6)](https://mcp.so/servers/ethersflow)
+[![Aiinity](https://img.shields.io/badge/Aiinity-Listed-4F39F6)](https://www.aiinity.com/app/ethersflow-adversarial-multi-model-consensus-gate-for-ai-agent-action)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 ---

@@ -848,8 +848,23 @@ Import [`postman/ethersflow.postman_collection.json`](postman/ethersflow.postman
 ## Links & Community
 
 ### MCP Listings
-- Official MCP Registry: https://registry.modelcontextprotocol.io (search "Ethersflow")
-- Glama: https://glama.ai/mcp/servers/Ethersflow/EthersFlow
+
+[![mcp.so](https://img.shields.io/badge/mcp.so-Listed-4F39F6)](https://mcp.so/servers/ethersflow)
+[![Aiinity](https://img.shields.io/badge/Aiinity-Listed-4F39F6)](https://www.aiinity.com/app/ethersflow-adversarial-multi-model-consensus-gate-for-ai-agent-action)
+
+- [Official MCP Registry](https://registry.modelcontextprotocol.io/?q=io.github.Ethersflow%2FEthersFlow)
+- [GitHub](https://github.com/Ethersflow/EthersFlow)
+- [npm (`@ethersflow/mcp-server`)](https://www.npmjs.com/package/@ethersflow/mcp-server)
+- [PyPI (`ethersflow`)](https://pypi.org/project/ethersflow/)
+- [Glama](https://glama.ai/mcp/servers/Ethersflow/EthersFlow)
+- [mcp.so](https://mcp.so/servers/ethersflow)
+- [MCP Central](https://mcpcentral.io/servers/io.github.Ethersflow/EthersFlow)
+- [Aiinity](https://www.aiinity.com/app/ethersflow-adversarial-multi-model-consensus-gate-for-ai-agent-action)
+- [MCP Server Hub](https://mcpserverhub.com/servers/ethersflow)
+- [MCP Market](https://mcpmarket.com/server/ethersflow)
+- [Awesome-MCP](https://awesome-mcp.com/servers/ethersflow)
+
+*Listings are distribution, not endorsement. EthersFlow is not affiliated with these platforms, and a listing does not imply review, certification, partnership, or endorsement.*
 
 ---
 
