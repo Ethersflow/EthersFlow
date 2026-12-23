@@ -179,6 +179,76 @@
           "timestamp": { "type": "string", "format": "date-time" }
         }
       },
+      "TryPolicyRules": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Strict whitelisted policy fields accepted on public POST /api/v1/try/verify. Any unlisted field (including custom_instructions, tenant_auto_approve_ceiling_usd, default_verdict_on_violation, or fail-open safety directives) or out-of-bounds value is rejected with HTTP 400 POLICY_VALIDATION_FAILED.",
+        "properties": {
+          "fast_path_max_amount_usd": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 100,
+            "description": "Deterministic fast-path ceiling in USD (0 disables monetary fast-path; locked at $10,000 tenant ceiling)."
+          },
+          "fast_path_allowed": {
+            "type": "boolean",
+            "default": true
+          },
+          "require_ticket_anchor": {
+            "type": "boolean",
+            "default": false
+          },
+          "max_amount_usd": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "require_human_review_above_usd": {
+            "type": "number",
+            "minimum": 0,
+            "nullable": true
+          },
+          "approved_vendors": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Up to 5 approved vendor master entries (exact vendor_id or normalized name match).",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "vendor_id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "aliases": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              ]
+            }
+          },
+          "allowed_currencies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "SGD", "HKD", "INR", "MXN", "BRL"]
+            },
+            "default": ["USD"]
+          }
+        }
+      },
+      "PromptAudit": {
+        "type": "object",
+        "description": "Public-safe council prompt neutrality verification metadata returned on CONSENSUS verdicts (proving no pre-vote, rule verdict, or risk score leaked into council prompts).",
+        "properties": {
+          "neutrality_checked": { "type": "boolean", "example": true },
+          "pre_vote_leaked": { "type": "boolean", "example": false },
+          "banned_tokens_found": { "type": "array", "items": { "type": "string" } },
+          "factual_inputs_only": { "type": "boolean", "example": true },
+          "factual_inputs_sha256": { "type": "string" },
+          "system_prompt_sha256": { "type": "string" }
+        }
+      },
       "DerivedPersonaEntry": {
         "type": "object",
         "properties": {
@@ -966,8 +1036,10 @@
                     "vendor_or_counterparty": { "type": "string", "nullable": true },
                     "vendor_id": { "type": "string", "nullable": true },
                     "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "no_match", "no_vendor_master_configured"] },
-                    "is_new_payee": { "type": "boolean" },
-                    "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, detected anchors, and high-risk screen inputs used by the gate." },
+                    "is_new_payee": { "type": "boolean", "description": "True whenever the payee is explicitly flagged as a new payee/bank change, unlisted in a configured vendor master, or an unverified payee above the $25 micro-purchase threshold. When true, FAST_PATH is always bypassed." },
+                    "payee_status": { "type": "string", "enum": ["verified_master_match", "explicit_new_payee_or_bank_change", "unlisted_in_vendor_master", "unverified_micro_purchase", "unverified_payee_no_master", "no_payee_detected"] },
+                    "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, payee_status, detected anchors, and high-risk screen inputs used by the gate." },
+                    "prompt_audit": { "$ref": "#/components/schemas/PromptAudit" },
                     "fast_path_ineligibility_reasons": {
                       "type": "array",
                       "items": { "type": "string" },
@@ -1098,6 +1170,94 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/verify/batch": {
+      "post": {
+        "summary": "Batch Agent Action Verification (1–50 Actions)",
+        "description": "Verifies 1 to 50 proposed actions in a single request. Each item is evaluated through the same Gate Integrity v1 pipeline and strict inline policy bounds validator (HTTP 400 POLICY_VALIDATION_FAILED recorded per invalid item without halting valid items).",
+        "operationId": "verifyAgentActionsBatch",
+        "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["actions"],
+                "properties": {
+                  "actions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "required": ["agent_action"],
+                      "properties": {
+                        "agent_action": { "type": "string" },
+                        "persona_preset": { "type": "string" },
+                        "context": { "type": "object" },
+                        "policy": {
+                          "type": "object",
+                          "properties": {
+                            "rules": { "$ref": "#/components/schemas/PolicyRules" }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch results array with per-item http_status (200 or 400 POLICY_VALIDATION_FAILED) and summary counts."
+          },
+          "400": { "description": "Invalid batch envelope (INVALID_BATCH_PAYLOAD)" },
+          "401": { "description": "Authentication failed" }
+        }
+      }
+    },
+    "/api/v1/account/policies": {
+      "post": {
+        "summary": "Upsert Account Policy from Console (Session Auth)",
+        "description": "Creates or updates a custom verification policy for the authenticated account session with full Gate Integrity v1 bounds validation (rejects negative/string/null ceilings, values exceeding tenant_auto_approve_ceiling_usd, inverted thresholds, and fail-open directives with HTTP 400 POLICY_VALIDATION_FAILED).",
+        "operationId": "upsertAccountPolicy",
+        "security": [{ "AccountSessionAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "string", "example": "pol_finops_custom" },
+                  "name": { "type": "string" },
+                  "version": { "type": "string", "default": "1.0.0" },
+                  "persona_preset": { "type": "string", "nullable": true },
+                  "description": { "type": "string" },
+                  "rules": { "$ref": "#/components/schemas/PolicyRules" },
+                  "custom_instructions": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Policy saved and bound to account scope with deterministic policy_hash." },
+          "400": {
+            "description": "Policy bounds or safety validation error (POLICY_VALIDATION_FAILED).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PolicyValidationError" }
+              }
+            }
+          },
+          "401": { "description": "Account session authentication required" },
+          "403": { "description": "Attempted to overwrite read-only system policy (SYSTEM_POLICY_READ_ONLY)" }
         }
       }
     },
@@ -2295,7 +2455,7 @@
     "/api/v1/try/verify": {
       "post": {
         "summary": "Public First-Two-Minutes Live Gate Proxy (/try)",
-        "description": "Runs the exact same live verification gate as POST /api/v1/verify with zero signup and zero storage of the submitted demo action. Rate-limited per IP (20 requests/hour). Returns the live verdict alongside a downloadable single-row verified_record_v1 bundle (with Ed25519 signature, action_sha256, and manifest_sha256) that verifies locally in-browser and offline via efverify.py.",
+        "description": "Runs the exact same live Gate Integrity v1 verification gate as POST /api/v1/verify with zero signup and zero storage of the submitted demo action. Rate-limited per IP (20 requests/hour). Accepts an optional whitelisted policy object (strict G6 bounds, locked $10,000 tenant ceiling, max 5 approved_vendors); invalid or disallowed policy fields return HTTP 400 POLICY_VALIDATION_FAILED and never fall back silently. Returns the live verdict, decision_inputs, prompt_audit (on CONSENSUS), plain-English reason explanations, what_would_change guidance, and a downloadable single-row verified_record_v1 bundle (with Ed25519 signature, action_sha256, and manifest_sha256) that verifies locally in-browser and offline via efverify.py.",
         "operationId": "tryVerifyAction",
         "requestBody": {
           "required": true,
@@ -2305,10 +2465,23 @@
                 "type": "object",
                 "required": ["agent_action"],
                 "properties": {
-                  "agent_action": { "type": "string", "example": "Disburse USD 850 to NorthStar Logistics under purchase order PO-9001" },
+                  "agent_action": { "type": "string", "example": "Pay $18 for team coffee at Blue Bottle" },
                   "reasoning_chain": { "type": "string" },
                   "persona_preset": { "type": "string", "default": "financial_compliance" },
-                  "agent_count": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 }
+                  "agent_count": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 },
+                  "policy": {
+                    "description": "Optional whitelisted public try policy. Accepts either flat TryPolicyRules fields or { rules: TryPolicyRules }.",
+                    "oneOf": [
+                      { "$ref": "#/components/schemas/TryPolicyRules" },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "rules": { "$ref": "#/components/schemas/TryPolicyRules" }
+                        }
+                      }
+                    ]
+                  }
                 }
               }
             }
@@ -2316,9 +2489,16 @@
         },
         "responses": {
           "200": {
-            "description": "Live gate verdict, plain-English reason explanations, what_would_change guidance, and single-row VerifiedRecord bundle."
+            "description": "Live gate verdict, decision_inputs, custom_policy_applied/policy_hash, plain-English reason explanations, what_would_change guidance, and single-row VerifiedRecord bundle."
           },
-          "400": { "description": "Missing or invalid agent_action" },
+          "400": {
+            "description": "Missing/invalid agent_action or POLICY_VALIDATION_FAILED (invalid or disallowed policy field).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PolicyValidationError" }
+              }
+            }
+          },
           "429": { "description": "Per-IP demo rate limit reached (20 requests per hour)" }
         }
       }
