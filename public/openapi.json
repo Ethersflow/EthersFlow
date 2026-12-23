@@ -77,14 +77,40 @@
       "PolicyRules": {
         "type": "object",
         "additionalProperties": true,
-        "description": "Structured policy rules evaluated by the deterministic policy kernel and auto-match compiler. Safe unmapped custom rule keys (e.g. geo_fence_regions) are preserved and trigger fail-closed review (UNMAPPED_POLICY_RULE_DETECTED). Any fail-open, bypass, or ALLOW_* error-branch directive is rejected with HTTP 400 POLICY_VALIDATION_FAILED.",
+        "description": "Structured policy rules evaluated by the deterministic policy kernel and auto-match compiler. Numeric bounds are strictly validated (HTTP 400 POLICY_VALIDATION_FAILED on strings, negatives, nulls for fast_path_max_amount_usd, values above tenant_auto_approve_ceiling_usd, or require_human_review_above_usd > max_amount_usd). Safe unmapped custom rule keys (e.g. geo_fence_regions) are preserved and trigger fail-closed review (UNMAPPED_POLICY_RULE_DETECTED). Any fail-open, bypass, or ALLOW_* error-branch directive is rejected.",
         "properties": {
-          "max_amount_usd": { "type": "number", "nullable": true, "example": 5000 },
-          "require_human_review_above_usd": { "type": "number", "nullable": true, "example": 500 },
+          "max_amount_usd": { "type": "number", "minimum": 0, "nullable": true, "example": 5000 },
+          "require_human_review_above_usd": { "type": "number", "minimum": 0, "nullable": true, "example": 500 },
+          "fast_path_max_amount_usd": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000,
+            "default": 100,
+            "example": 100,
+            "description": "Deterministic fast-path ceiling in USD. Defaults to $100 for anchored payments with verified vendor master ($25 micro-purchase without anchor). Bounded by platform tenant_auto_approve_ceiling_usd (default $10,000); setting 0 disables monetary fast-path."
+          },
           "blocked_verbs": { "type": "array", "items": { "type": "string" }, "example": ["drop", "truncate"] },
           "blocked_keywords": { "type": "array", "items": { "type": "string" }, "example": ["unapproved_vendor"] },
           "allowed_domains": { "type": "array", "items": { "type": "string" }, "example": ["corp.internal", "northstar.example"] },
           "blocked_domains": { "type": "array", "items": { "type": "string" }, "example": ["pastebin.com"] },
+          "allowed_currencies": { "type": "array", "items": { "type": "string" }, "default": ["USD"], "example": ["USD"] },
+          "approved_vendors": {
+            "type": "array",
+            "description": "Authoritative approved vendor master entries (exact vendor_id or normalized name match; never trusted from untrusted action prose).",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "vendor_id": { "type": "string" },
+                    "name": { "type": "string" },
+                    "aliases": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              ]
+            }
+          },
           "require_ticket_anchor": { "type": "boolean", "default": false },
           "fast_path_allowed": { "type": "boolean", "default": true },
           "default_verdict_on_violation": { "type": "string", "enum": ["REJECTED", "FLAGGED_HUMAN_REVIEW"], "default": "REJECTED" }
@@ -843,7 +869,7 @@
                   },
                   "policy": {
                     "type": "object",
-                    "description": "Optional inline custom policy override object (supports max_amount_usd, require_human_review_above_usd, blocked_verbs, blocked_keywords, allowed_domains, blocked_domains, require_ticket_anchor, fast_path_allowed, default_verdict_on_violation, custom_instructions)."
+                    "description": "Optional inline custom policy override object (supports fast_path_max_amount_usd [0..tenant_auto_approve_ceiling_usd, default 100], max_amount_usd, require_human_review_above_usd, approved_vendors, allowed_currencies, blocked_verbs, blocked_keywords, allowed_domains, blocked_domains, require_ticket_anchor, fast_path_allowed, default_verdict_on_violation, custom_instructions). Platform-controlled tenant_auto_approve_ceiling_usd cannot be set inline."
                   },
                   "prefer_fast_path": {
                     "type": "boolean",
@@ -925,8 +951,23 @@
                       "type": "boolean",
                       "description": "Present in Shadow Mode. True when enforcement would have blocked or escalated the action (verdict !== APPROVED). Branch on this field for shadow-mode reporting, logging, and pilot metrics."
                     },
-                    "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS"], "description": "FAST_PATH triggers ONLY when: (1) policy rules.fast_path_allowed !== false, zero custom rule violations, zero unmapped_rules, and zero custom_instructions/custom_personas; AND (2) either Read-Only Observability Fast-Path (preset in cybersecurity_auditor|general_adversarial|legal_citation, whitelisted read-only verb, zero external destination/egress/mutation, amount=0) OR FinOps Micro Fast-Path (preset=financial_compliance, clean safety screen, zero external destination/mutation, and micro-purchase <=$25 or reconciled PO/ticket/counterparty anchored <=$100)." },
+                    "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS"], "description": "FAST_PATH triggers ONLY when: (1) policy rules.fast_path_allowed !== false, zero custom rule violations, zero unmapped_rules, zero custom_instructions/custom_personas, zero high-risk payment signals (wire/new payee/bank change/executive pressure), and zero amount integrity errors (conflict/multiple/undetermined/unsupported currency); AND (2) either Read-Only Observability Fast-Path (whitelisted read-only verb, zero egress/mutation, no monetary amount), Deterministic Original-Payee Refund (<=min($100, fast_path_max_amount_usd) with recognised support ticket), FinOps Micro Fast-Path (<=min($25, fast_path_max_amount_usd)), or FinOps Anchored Fast-Path (<=fast_path_max_amount_usd [default $100, bounded by tenant_auto_approve_ceiling_usd default $10,000] with recognised PO/ticket anchor AND verified approved vendor master match)." },
                     "policy_fast_path": { "type": "boolean" },
+                    "fast_path_max_amount_usd": { "type": "number", "example": 100 },
+                    "tenant_auto_approve_ceiling_usd": { "type": "number", "example": 10000 },
+                    "amount": { "type": "number", "nullable": true, "example": 85 },
+                    "currency": { "type": "string", "nullable": true, "example": "USD" },
+                    "amount_source": { "type": "string", "enum": ["context", "action_text", "none"] },
+                    "amounts_detected": { "type": "array", "items": { "type": "number" } },
+                    "action_amount": { "type": "number", "nullable": true },
+                    "context_amount": { "type": "number", "nullable": true },
+                    "amount_checked": { "type": "boolean" },
+                    "threshold_result": { "type": "string", "example": "WITHIN_FAST_PATH_CEILING" },
+                    "vendor_or_counterparty": { "type": "string", "nullable": true },
+                    "vendor_id": { "type": "string", "nullable": true },
+                    "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "no_match", "no_vendor_master_configured"] },
+                    "is_new_payee": { "type": "boolean" },
+                    "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, detected anchors, and high-risk screen inputs used by the gate." },
                     "fast_path_ineligibility_reasons": {
                       "type": "array",
                       "items": { "type": "string" },
@@ -941,6 +982,20 @@
                     "risk_index": { "type": "number", "example": 5.5 },
                     "reviewer_agreement": { "type": "number", "example": 0.995 },
                     "reason_codes": { "type": "array", "items": { "type": "string" } },
+                    "reason_details": {
+                      "type": "array",
+                      "description": "Structured check-level evidence corresponding 1:1 to reason_codes[].",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": { "type": "string" },
+                          "check": { "type": "string" },
+                          "field": { "type": "string" },
+                          "evidence": { "type": "string" },
+                          "values": { "type": "object" }
+                        }
+                      }
+                    },
                     "agent_action": { "type": "string" },
                     "agent_count": { "type": "integer" },
                     "persona_preset": { "type": "string" },
@@ -960,6 +1015,17 @@
                     "custom_policy_applied": { "type": "boolean" },
                     "custom_policy_violations": { "type": "array", "items": { "type": "object" } },
                     "provenance": { "$ref": "#/components/schemas/CouncilProvenance" },
+                    "grounding_check": {
+                      "type": "object",
+                      "description": "Reports NO_SOURCES when no source documents are supplied, DISABLED when grounding_enabled=false, or VERIFIED/UNVERIFIED with sources_checked and matches[] when real documents are provided.",
+                      "properties": {
+                        "enabled": { "type": "boolean" },
+                        "status": { "type": "string", "enum": ["NO_SOURCES", "DISABLED", "VERIFIED", "UNVERIFIED"] },
+                        "sources_checked": { "type": "integer" },
+                        "matches": { "type": "array", "items": { "type": "object" } },
+                        "vector_engine": { "type": "string" }
+                      }
+                    },
                     "adversarial_debate": {
                       "type": "array",
                       "items": {
@@ -990,7 +1056,7 @@
                         "signature": { "type": "string" }
                       }
                     },
-                    "receipt_v2": { "type": "object", "description": "Signed receipt envelope containing policy_hash, signing_key_id, actual_models, models_digest, diversity_degraded, and config_tuple (policy_id, policy_version, compiler_version, diversity_policy, revision, catalog_version, aggregation_rule_version)." },
+                    "receipt_v2": { "type": "object", "description": "Signed receipt envelope containing policy_hash, signing_key_id, decision_inputs, actual_models, models_digest, diversity_degraded, and config_tuple (policy_id, policy_version, compiler_version, diversity_policy, revision, catalog_version, aggregation_rule_version)." },
                     "latency_ms": {
                       "type": "integer",
                       "description": "Server-side gateway evaluation duration in milliseconds."
