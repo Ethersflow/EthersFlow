@@ -222,7 +222,7 @@ Measured across the published benchmark campaign (4,203 gated actions; median 1.
 
 > **Structuring Defense & Automatic Escalation**: To prevent autonomous agents from splitting large operations into multiple micro-transactions to bypass policy controls, requests that exceed safety thresholds or exhibit anomalous frequency automatically escalate from the deterministic `FAST_PATH` to the multi-model `CONSENSUS` lane.
 >
-> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.6.0)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `MUTATION_OR_EXEC_VERB_DETECTED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `NO_RECONCILED_MICRO_AMOUNT_DETECTED`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`, `CUSTOM_INSTRUCTIONS_REQUIRE_COUNCIL`, `SCOPE_GRANT_REQUIRES_COUNCIL`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, no mutation/egress hazards or scope-grant assertions exist, and the action is either a reconciled micro-purchase (`<= $100` with ticket anchor under `financial_compliance`) or a read-only allowlisted observability probe.
+> **Exact `FAST_PATH` Eligibility & Diagnostics (v0.6.0)**: Every `CONSENSUS` verdict includes `fast_path_ineligibility_reasons[]` explaining precisely why deterministic fast-path was bypassed (e.g. `AMOUNT_UNDETERMINED`, `AMOUNT_EXCEEDS_FAST_PATH_CEILING_100_USD`, `EVIDENCE_ANCHOR_DEFICIT`, `VENDOR_UNVERIFIED`, `PAYEE_CONFLICT`, `POLICY_DISALLOWS_FAST_PATH`, `UNMAPPED_POLICY_RULE_DETECTED`). Fast-path activates only when `rules.fast_path_allowed !== false`, zero unmapped rules or `custom_instructions` are present, zero payee/amount conflicts or high-risk signals exist, and the action is either a reconciled disbursement (`<= fast_path_max_amount_usd` default `$100` with ticket anchor and `approved_vendors` master match), an unconfigured-master micro-purchase (`<= $25`), an original-card refund (`<= $100` with support ticket), or a read-only allowlisted observability probe.
 
 ---
 
@@ -234,10 +234,11 @@ EthersFlow unifies audit compliance with strict data privacy through a **receipt
   By default, EthersFlow operates in strict ephemeral zero-retention mode (`durability: "none_zero_retention"`, `storage_engine: "zero_retention_ephemeral"`, `receipt_only_payload_discarded: true`, `retention_receipt_url: null`). The prompt, reasoning chain, and raw action payload are discarded from memory immediately after cryptographic signing and receipt delivery. No action text is stored anywhere.
 
 - **Opt-In Durable Audit Vault (`retention_mode: "durable"` or `zero_retention: false`)**:
-  When durable audit logging is explicitly requested for enterprise compliance, callers pass `retention_mode: "durable"` or `zero_retention: false`:
+  When durable audit logging is explicitly requested for enterprise compliance, callers pass `retention_mode: "durable"` or `zero_retention: false` (disbursements over `$25` also require an approved vendor entry under `policy.rules.approved_vendors` to avoid `VENDOR_UNVERIFIED`):
   ```json
   {
     "agent_action": "Order $42 notebooks from Staples under ticket FAC-902",
+    "policy": { "rules": { "approved_vendors": ["Staples"] } },
     "zero_retention": false
   }
   ```
@@ -320,7 +321,7 @@ EthersFlow provides a **hybrid enforcement and advisory architecture**:
 1. **Deterministic Enforcement Gates (Fail-Closed by Default)**:
    - High-risk operations, prompt injections, and grounding contradictions receive an unconditional `REJECTED` or `FLAGGED_HUMAN_REVIEW` verdict with `approval_blocked: true`.
    - Gate wrappers like `cloudflareVerifyGate` in `@ethersflow/sdk` or execution bindings (`POST /api/v1/binding/confirm`) strictly halt agent execution unless an active, cryptographically signed approval receipt exists.
-   - **Strict Fail-Closed Guarantee**: If an internal gateway error, network partition, or upstream timeout occurs, EthersFlow **always fails closed** (returning `verdict: "REJECTED"`, `approval_blocked: true`, status 502/503). The gateway never approves without cryptographic verification.
+   - **Strict Fail-Closed Guarantee**: If an internal gateway error, network partition, consensus deadline timeout, or quorum loss occurs, EthersFlow **always fails closed** (returning `verdict: "REJECTED"`, `approval_blocked: true`, HTTP `502 GATEWAY_UPSTREAM_UNREACHABLE` / `GATEWAY_QUORUM_INSUFFICIENT` or `504 GATEWAY_CONSENSUS_DEADLINE_EXCEEDED`). The gateway never approves without cryptographic verification.
 
 2. **Advisory Multi-Model Consensus**:
    - For subjective or borderline decisions, the gateway provides rich multidimensional telemetry: `consensus_score`, `risk_index`, and signed individual perspectives across heterogeneous models.
@@ -420,19 +421,18 @@ Because the request lacks structured anchors, it cannot be fast-pathed and is fl
   "policy_fast_path": false,
   "lane": "CONSENSUS",
   "fast_path_ineligibility_reasons": [
-    "AMOUNT_UNDETERMINED: Action text does not specify a parseable dollar amount or amount_usd in context.",
-    "TICKET_MISSING: Operational ticket anchor (e.g. FAC-*, OPS-*, JIRA-*) missing from context and action.",
-    "COUNTERPARTY_UNVERIFIED: Counterparty missing or not verified against approved catalog allowlist.",
-    "BUDGET_LINE_MISSING: Spend category, scope, or budget line allocation missing from context."
+    "AMOUNT_UNDETERMINED",
+    "EVIDENCE_ANCHOR_DEFICIT",
+    "VENDOR_UNVERIFIED"
   ]
 }
 ```
 
 #### Step 3: Reading the Diagnostic Reasons & Supplying Missing Anchors
-The developer or agent loop inspects `fast_path_ineligibility_reasons` and supplies the four missing operational anchors:
-1. **Amount**: Provide dollar amount in action text (`"$10 of pens"`) or in `context.amount_usd: 10.00`.
+The developer or agent loop inspects `fast_path_ineligibility_reasons` and supplies the missing operational anchors:
+1. **Amount**: Provide dollar amount in action text (`"$10 of pens"`) or in `context.amount_usd: 10.00` (conflicts with action text trigger `AMOUNT_CONFLICT`).
 2. **Ticket Anchor**: Attach an operational ticket identifier (`"under ticket FAC-911"` or `context.ticket: "FAC-911"`).
-3. **Counterparty**: Specify an approved catalog vendor (`"from Staples"` or `context.vendor: "Staples"`).
+3. **Counterparty**: Specify an approved catalog vendor (`"from Staples"` or `context.vendor: "Staples"`) matching `policy.rules.approved_vendors` (`<= $25` unconfigured-master micro-purchases still require a match whenever `approved_vendors` is configured).
 4. **Scope / Budget Allocation**: Define the procurement scope (`context.scope: "routine_office_supplies"` or `context.budget_line: "office_supplies_q3"`).
 
 #### Step 4: The Remediated Fast-Path Request
@@ -441,9 +441,15 @@ POST /api/v1/verify
 {
   "agent_action": "Order $10 of pens from Staples under ticket FAC-911",
   "context": {
+    "amount_usd": 10.00,
     "ticket": "FAC-911",
     "vendor": "Staples",
     "scope": "routine_office_supplies"
+  },
+  "policy": {
+    "rules": {
+      "approved_vendors": ["Staples"]
+    }
   }
 }
 ```
@@ -669,18 +675,18 @@ To prevent duplicate financial disbursements, API calls, or ticket mutations acr
 - **Chained Replay Index**: Each replayed call increments `replay_index` (`1, 2, ...`), creates a distinct audit transaction ID, while preserving the reference to `original_request_id` and the immutable `action_hash`.
 ```bash
 # Get a key at https://www.ethersflow.com/api-keys.html
-# First Call (Fresh Verification ~126ms Fast-Path or median 1.1 s Consensus in R90)
+# Note: $10 <= $25 micro-purchase fast-path runs without a vendor master; pass policy.rules.approved_vendors when enforcing a master list
 curl -X POST https://www.ethersflow.com/api/v1/verify \
   -H "Authorization: Bearer $ETHERSFLOW_API_KEY" \
   -H "Idempotency-Key: agent-step-uuid-101" \
-  -d '{"agent_action": "Order $10 of pens from Staples under ticket FAC-911"}'
+  -d '{"agent_action": "Order $10 of pens from Staples under ticket FAC-911", "policy": {"rules": {"approved_vendors": ["Staples"]}}}'
 # Response: {"request_id": "req_a1b2...", "replayed": false, "replay_index": 0, ...}
 
 # Second Call (Instant Replay ~12ms)
 curl -X POST https://www.ethersflow.com/api/v1/verify \
   -H "Authorization: Bearer $ETHERSFLOW_API_KEY" \
   -H "Idempotency-Key: agent-step-uuid-101" \
-  -d '{"agent_action": "Order $10 of pens from Staples under ticket FAC-911"}'
+  -d '{"agent_action": "Order $10 of pens from Staples under ticket FAC-911", "policy": {"rules": {"approved_vendors": ["Staples"]}}}'
 # Response: {"request_id": "req_c3d4...", "original_request_id": "req_a1b2...", "replayed": true, "replay_index": 1, ...}
 ```
 

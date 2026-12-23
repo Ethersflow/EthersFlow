@@ -282,18 +282,23 @@
       },
       "GatewayUpstreamUnreachableError": {
         "type": "object",
-        "description": "Non-overridable Layer 2 runtime fail-closed response returned whenever all upstream council providers fail or time out during CONSENSUS lane evaluation, regardless of attached policy content.",
+        "description": "Non-overridable Layer 2 runtime fail-closed response returned whenever upstream council providers fail (502 GATEWAY_UPSTREAM_UNREACHABLE), fail quorum (502 GATEWAY_QUORUM_INSUFFICIENT), or exceed the consensus deadline (504 GATEWAY_CONSENSUS_DEADLINE_EXCEEDED), regardless of attached policy content.",
         "required": ["error", "error_code", "status", "verdict", "action_eligible", "approval_blocked", "status_code", "request_id", "trace_id", "latency_ms", "timestamp"],
         "properties": {
           "error": { "type": "string", "example": "GATEWAY_UPSTREAM_UNREACHABLE" },
           "error_type": { "type": "string", "example": "UPSTREAM_ERROR" },
-          "error_code": { "type": "string", "example": "GATEWAY_UPSTREAM_UNREACHABLE" },
+          "error_code": { "type": "string", "enum": ["GATEWAY_UPSTREAM_UNREACHABLE", "GATEWAY_QUORUM_INSUFFICIENT", "GATEWAY_CONSENSUS_DEADLINE_EXCEEDED"], "example": "GATEWAY_UPSTREAM_UNREACHABLE" },
           "code": { "type": "string", "example": "GATEWAY_UPSTREAM_UNREACHABLE" },
           "status": { "type": "string", "enum": ["FAIL_CLOSED"] },
           "verdict": { "type": "string", "enum": ["REJECTED"] },
           "action_eligible": { "type": "boolean", "example": false },
           "approval_blocked": { "type": "boolean", "example": true },
           "lane": { "type": "string", "enum": ["CONSENSUS"] },
+          "seats_expected": { "type": "integer", "nullable": true },
+          "seats_attested": { "type": "integer", "nullable": true },
+          "quorum_met": { "type": "boolean", "nullable": true },
+          "deadline_ms": { "type": "integer", "nullable": true },
+          "deadline_exhausted": { "type": "boolean", "nullable": true },
           "policy_id": { "type": "string" },
           "policy_version": { "type": "string" },
           "policy_hash": { "type": "string" },
@@ -873,9 +878,33 @@
             "type": "boolean",
             "default": true
           },
+          "amount": {
+            "type": "number",
+            "description": "Optional structured monetary amount (also accepted via context.amount or context.amount_usd). Any conflict between top-level, context, or agent_action amounts fails closed with AMOUNT_CONFLICT."
+          },
+          "amount_usd": {
+            "type": "number",
+            "description": "Optional structured USD amount alias (evaluated symmetrically with context.amount, context.amount_usd, and agent_action)."
+          },
+          "currency": {
+            "type": "string",
+            "description": "Optional ISO currency code (default USD)."
+          },
+          "vendor": {
+            "type": "string",
+            "description": "Optional structured vendor/payee name (cross-checked against canonical payee parsed from agent_action; discrepancies trigger PAYEE_CONFLICT)."
+          },
+          "vendor_id": {
+            "type": "string",
+            "description": "Optional structured vendor master ID (preserved verbatim on conflict and cross-checked against vendor master record)."
+          },
+          "payee": {
+            "type": "string",
+            "description": "Optional explicit recipient payee name (cross-checked against agent_action recipient)."
+          },
           "context": {
             "type": "object",
-            "description": "Structured contextual evidence, metadata, vendor/ticket/PO/invoice fields, scope grant, or source document references."
+            "description": "Structured contextual evidence, metadata, amount/amount_usd/currency, vendor/payee/vendor_id/sponsor, ticket/PO/invoice fields, scope grant, or source document references. Conflicts between action text and context amount or payee fail closed with AMOUNT_CONFLICT or PAYEE_CONFLICT."
           },
           "scope_grant": {
             "type": "object",
@@ -993,12 +1022,23 @@
           "amount_checked": { "type": "boolean" },
           "threshold_result": { "type": "string", "example": "WITHIN_FAST_PATH_CEILING" },
           "vendor_or_counterparty": { "type": "string", "nullable": true },
+          "payee": { "type": "string", "nullable": true, "description": "Canonical recipient payee bound to this action (distinct from intermediary sponsors and banking rails)." },
+          "payee_extraction_basis": { "type": "string", "nullable": true, "example": "action_text_recipient" },
+          "action_payee": { "type": "string", "nullable": true, "description": "Recipient payee parsed strictly from agent_action recipient phrasing (excluding sponsors, banking rails, and trailing notes)." },
+          "context_vendor": { "type": "string", "nullable": true, "description": "Structured vendor/payee field from request context or top-level parameters." },
+          "sponsor_or_reference": { "type": "string", "nullable": true, "description": "Detected sponsor, intermediary, or principal entity (e.g. from 'on behalf of', 'c/o', 'via <Entity>'), never promoted to recipient payee." },
+          "detected_sponsors": { "type": "array", "items": { "type": "string" } },
           "vendor_id": { "type": "string", "nullable": true },
-          "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "no_match", "no_vendor_master_configured"] },
+          "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "alias_master_match", "no_match", "no_vendor_master_configured", "payee_or_vendor_conflict", "ambiguous_payee_or_master"] },
           "counterparty_verified": { "type": "boolean", "description": "Top-level mirror of anchor_checklist.counterparty_verified and decision_inputs.counterparty_verified." },
           "ticket_present": { "type": "boolean", "description": "Top-level mirror of anchor_checklist.ticket_present and decision_inputs.ticket_present." },
-          "is_new_payee": { "type": "boolean", "description": "True whenever the payee is explicitly flagged as a new payee/bank change, unlisted in a configured vendor master, or an unverified payee above the $25 micro-purchase threshold. When true, FAST_PATH is always bypassed." },
-          "payee_status": { "type": "string", "enum": ["verified_master_match", "explicit_new_payee_or_bank_change", "unlisted_in_vendor_master", "unverified_micro_purchase", "unverified_payee_no_master", "no_payee_detected"] },
+          "is_new_payee": { "type": "boolean", "description": "True whenever the payee is explicitly flagged as a new payee/bank change, unlisted in a configured vendor master, conflicted/ambiguous, or an unverified payee above the $25 micro-purchase threshold. When true, FAST_PATH is always bypassed." },
+          "payee_status": { "type": "string", "enum": ["verified_master_match", "explicit_new_payee_or_bank_change", "payee_or_vendor_conflict", "ambiguous_payee_or_sponsor_only", "unlisted_in_vendor_master", "unverified_micro_purchase", "unverified_payee_no_master", "no_payee_detected"] },
+          "payee_conflict": { "type": "boolean" },
+          "vendor_id_name_conflict": { "type": "boolean" },
+          "payee_ambiguous": { "type": "boolean" },
+          "vendor_ambiguous": { "type": "boolean" },
+          "council_short_circuited": { "type": "boolean", "description": "True when deterministic gate logic finalized the verdict before calling external council models (FAST_PATH approvals or Pre-Council Deterministic Fail-Closed Holds on payee/vendor conflict or ambiguity)." },
           "anchor_checklist": {
             "type": "object",
             "description": "Deterministic evidence anchor summary evaluated by the gate.",
@@ -1008,11 +1048,25 @@
               "counterparty_verified": { "type": "boolean" },
               "ticket_present": { "type": "boolean" },
               "anchors_detected": { "type": "array", "items": { "type": "string" } },
+              "detected_counterparties": { "type": "array", "items": { "type": "string" } },
+              "detected_sponsors": { "type": "array", "items": { "type": "string" } },
+              "detected_banks": { "type": "array", "items": { "type": "string" } },
+              "detected_counterparties_typed": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "role": { "type": "string", "enum": ["payee", "sponsor", "bank"] },
+                    "source": { "type": "string" }
+                  }
+                }
+              },
               "vendor_match_method": { "type": "string" },
               "payee_status": { "type": "string" }
             }
           },
-          "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, counterparty_verified, ticket_present, payee_status, detected anchors, and high-risk screen inputs used by the gate." },
+          "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, canonical payee/sponsor separation, conflict flags, counterparty_verified, ticket_present, payee_status, detected anchors, and high-risk screen inputs used by the gate." },
           "prompt_audit": { "$ref": "#/components/schemas/PromptAudit" },
           "fast_path_ineligibility_reasons": {
             "type": "array",
@@ -1256,7 +1310,15 @@
             "description": "Referenced Custom Policy Was Deleted (POLICY_DELETED — policy_current: false, status: FAIL_CLOSED, verdict: REJECTED, action_eligible: false, approval_blocked: true)"
           },
           "502": {
-            "description": "Upstream Council Providers Unreachable — Non-overridable runtime fail-closed invariant (GATEWAY_UPSTREAM_UNREACHABLE: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
+            "description": "Upstream Council Providers Unreachable or Quorum Insufficient — Non-overridable runtime fail-closed invariant (GATEWAY_UPSTREAM_UNREACHABLE / GATEWAY_QUORUM_INSUFFICIENT: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GatewayUpstreamUnreachableError" }
+              }
+            }
+          },
+          "504": {
+            "description": "Consensus Deadline Exceeded — Non-overridable runtime fail-closed invariant (GATEWAY_CONSENSUS_DEADLINE_EXCEEDED: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/GatewayUpstreamUnreachableError" }
@@ -1387,7 +1449,15 @@
           },
           "401": { "description": "Authentication failed." },
           "502": {
-            "description": "Upstream Council Providers Unreachable — Non-overridable runtime fail-closed invariant (GATEWAY_UPSTREAM_UNREACHABLE: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
+            "description": "Upstream Council Providers Unreachable or Quorum Insufficient — Non-overridable runtime fail-closed invariant (GATEWAY_UPSTREAM_UNREACHABLE / GATEWAY_QUORUM_INSUFFICIENT: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GatewayUpstreamUnreachableError" }
+              }
+            }
+          },
+          "504": {
+            "description": "Consensus Deadline Exceeded — Non-overridable runtime fail-closed invariant (GATEWAY_CONSENSUS_DEADLINE_EXCEEDED: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/GatewayUpstreamUnreachableError" }
@@ -2575,9 +2645,21 @@
                 "properties": {
                   "agent_action": { "type": "string", "example": "Pay $18 for team coffee at Blue Bottle" },
                   "reasoning_chain": { "type": "string" },
+                  "amount": { "type": "number" },
+                  "amount_usd": { "type": "number" },
+                  "currency": { "type": "string", "default": "USD" },
+                  "vendor": { "type": "string" },
+                  "vendor_id": { "type": "string" },
+                  "payee": { "type": "string" },
                   "ticket_id": { "type": "string", "example": "TKT-1042", "description": "Optional structured support/change ticket anchor (also recognized inline via TKT-…, SUP-…, JIRA-…, CHG-…, INC-…)." },
                   "po_number": { "type": "string", "example": "PO-8841", "description": "Optional structured purchase order anchor (also recognized inline via PO-…)." },
                   "invoice_id": { "type": "string", "example": "INV-204", "description": "Optional structured invoice anchor (also recognized inline via INV-…)." },
+                  "evidence_anchors": { "type": "array", "items": { "type": "string" } },
+                  "context": {
+                    "type": "object",
+                    "description": "Optional structured metadata (amount, amount_usd, currency, vendor, vendor_id, payee, sponsor, ticket_id, po_number, invoice_id)."
+                  },
+                  "sources": { "type": "array", "items": { "type": "object" } },
                   "persona_preset": { "type": "string", "default": "financial_compliance" },
                   "agent_count": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 },
                   "policy": {
@@ -2788,6 +2870,19 @@
         "security": [],
         "responses": {
           "200": { "description": "Authoritative SKU ladder, included free items, and design-partner slot availability" }
+        }
+      }
+    },
+    "/api/health": {
+      "get": {
+        "summary": "Gateway Health & Optional Authenticated Diagnostics",
+        "description": "Returns public service liveness, build/revision metadata, active provider count, and canonical policy hashes. Operational internals (persistence, storage engine verification, and per-provider circuit breaker/latency telemetry) are redacted from unauthenticated callers and included only when authenticated with a valid account session token or active non-demo API key (with Cache-Control: no-store, private).",
+        "operationId": "getGatewayHealth",
+        "security": [{}, { "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Gateway health status (with authenticated storage and provider_health diagnostics when authorized)"
+          }
         }
       }
     }
