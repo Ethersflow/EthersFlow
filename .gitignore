@@ -79,6 +79,8 @@
 
 # Explicit safeguard against any sensitive or proprietary files
 .env
+.env.*
+!.env.example
 *.pem
 *.key
 *.secret
