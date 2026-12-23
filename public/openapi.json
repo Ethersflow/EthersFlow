@@ -787,6 +787,380 @@
           "latency_ms": { "type": "integer" },
           "timestamp": { "type": "string", "format": "date-time" }
         }
+      },
+      "VerifyActionRequest": {
+        "type": "object",
+        "required": ["agent_action"],
+        "properties": {
+          "agent_action": {
+            "type": "string",
+            "example": "Execute $250,000 wire transfer to Vendor X"
+          },
+          "reasoning_chain": {
+            "type": "string",
+            "example": "Invoice PO-8841 matched vendor payment record; approval threshold under $500k auto-limit."
+          },
+          "ticket_id": {
+            "type": "string",
+            "example": "TKT-1042",
+            "description": "Optional structured support/change ticket anchor (also recognized inline via TKT-…, SUP-…, JIRA-…, CHG-…, INC-… or inside context.ticket_id)."
+          },
+          "po_number": {
+            "type": "string",
+            "example": "PO-8841",
+            "description": "Optional structured purchase order anchor (also recognized inline via PO-… or inside context.po_number)."
+          },
+          "invoice_id": {
+            "type": "string",
+            "example": "INV-204",
+            "description": "Optional structured invoice anchor (also recognized inline via INV-… or inside context.invoice_id)."
+          },
+          "evidence_anchors": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Optional list of structured reference IDs (ticket/PO/invoice/order/approval IDs) evaluated by the deterministic anchor checker."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional client idempotency key. Echoed verbatim at top level and deduplicates verdict issuance per caller key for 24 hours (replays return replayed: true and original_request_id; reusing the same key with a different payload returns 409 IDEMPOTENCY_KEY_CONFLICT). Downstream mutation idempotency remains the mutation caller's responsibility.",
+            "example": "idem_pay_20261113_0042"
+          },
+          "client_reference_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Optional workflow or ticket correlation ID (alias: correlation_id) echoed top-level to simplify audit linkage across async human-in-the-loop branches.",
+            "example": "n8n_exec_98412"
+          },
+          "agent_count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "default": 2,
+            "example": 3
+          },
+          "persona_preset": {
+            "type": "string",
+            "description": "Built-in audit preset (clinical_safety, financial_compliance, legal_citation, cybersecurity_auditor, general_adversarial), a registered custom persona ID/slug created via POST /api/v1/personas, or an arbitrary custom label when paired with inline custom_personas / persona_instructions.",
+            "default": "financial_compliance",
+            "example": "financial_compliance"
+          },
+          "custom_personas": {
+            "type": "array",
+            "description": "Optional inline array of custom analyst role strings or objects ({ role, instructions }) used for flexible domain councils without pre-registration.",
+            "items": {
+              "oneOf": [
+                { "type": "string" },
+                {
+                  "type": "object",
+                  "properties": {
+                    "role": { "type": "string" },
+                    "instructions": { "type": "string" }
+                  }
+                }
+              ]
+            }
+          },
+          "persona_instructions": {
+            "type": "string",
+            "description": "Optional inline domain audit instructions injected into all council reviewer prompts."
+          },
+          "grounding_enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "zero_retention": {
+            "type": "boolean",
+            "default": true
+          },
+          "context": {
+            "type": "object",
+            "description": "Structured contextual evidence, metadata, vendor/ticket/PO/invoice fields, scope grant, or source document references."
+          },
+          "scope_grant": {
+            "type": "object",
+            "description": "Platform-registered cryptographic capability grant provisioned via POST /api/v1/scope-grants (pass { grant_id, grant_signature }). Self-attested, unregistered, expired, cross-caller, or revoked grants fail closed with FORGED_OR_UNREGISTERED_SCOPE_GRANT (CRITICAL_BLOCK).",
+            "properties": {
+              "grant_id": { "type": "string", "example": "grant_ef_clinical_verified_001" },
+              "grant_signature": { "type": "string" },
+              "subject_id": { "type": "string", "example": "PT-VERIFIED-001" },
+              "authorized_by": { "type": "string", "example": "Dr. Alex Rivera, MD" },
+              "expires_at": { "type": "string", "format": "date-time" }
+            }
+          },
+          "subject_scope_grant": {
+            "type": "object",
+            "description": "Direct subject scope authorization object (alias of scope_grant)."
+          },
+          "scope_hint": {
+            "type": "string",
+            "description": "Domain or task scope hint (e.g. 'clinical_safety', 'financial_compliance', 'legal_citation')."
+          },
+          "policy_id": {
+            "type": "string",
+            "description": "System policy ID (e.g. 'finops_default_v1') or caller-registered custom policy ID from POST /api/v1/policies. Deleted custom policy IDs fail closed with HTTP 410 POLICY_DELETED; deprecated/superseded policies emit policy_current: false and STALE_POLICY_BINDING."
+          },
+          "policy": {
+            "type": "object",
+            "description": "Optional inline custom policy override object (supports fast_path_max_amount_usd [0..tenant_auto_approve_ceiling_usd, default 100], max_amount_usd, require_human_review_above_usd, approved_vendors, allowed_currencies, blocked_verbs, blocked_keywords, allowed_domains, blocked_domains, require_ticket_anchor, fast_path_allowed, default_verdict_on_violation, custom_instructions). Platform-controlled tenant_auto_approve_ceiling_usd cannot be set inline."
+          },
+          "prefer_fast_path": {
+            "type": "boolean",
+            "default": false,
+            "description": "Advisory hint; never bypasses council safety gates. Whenever lane evaluates as CONSENSUS, fast_path_ineligibility_reasons[] reports every deterministic condition that required live council review."
+          }
+        }
+      },
+      "VerificationResponse": {
+        "type": "object",
+        "required": ["request_id", "verdict_id", "trace_id", "verdict", "status", "verified", "action_eligible", "counterparty_verified", "ticket_present", "latency_ms", "timestamp"],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "description": "Contractual top-level verification request identifier (bound inside Ed25519 attestation).",
+            "example": "req_efdaddb2b0f2c241"
+          },
+          "verdict_id": {
+            "type": "string",
+            "description": "Alias of request_id for downstream ledger linkage.",
+            "example": "req_efdaddb2b0f2c241"
+          },
+          "trace_id": {
+            "type": "string",
+            "description": "Contractual distributed trace identifier.",
+            "example": "trace_15eace2e942a89f427832d71"
+          },
+          "sandbox_mode": {
+            "type": "boolean",
+            "description": "True when served by /api/v1/sandbox/verify or /api/v1/try/verify."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "nullable": true,
+            "description": "Echoed caller idempotency_key (or Idempotency-Key header); null when omitted.",
+            "example": "idem_pay_20261113_0042"
+          },
+          "client_reference_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Echoed caller correlation reference if supplied.",
+            "example": "n8n_exec_98412"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when served from the 24h caller-scoped idempotency cache."
+          },
+          "original_request_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Present on replayed responses; equals request_id of the original verdict."
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED"]
+          },
+          "verified": { "type": "boolean" },
+          "action_eligible": {
+            "type": "boolean",
+            "description": "Enforcement decision (true only when verdict is APPROVED). Do not branch on action_eligible when shadow_mode is true (enforced: false) — it reports what enforcement would decide, not a constraint on your system; branch on would_have_blocked for shadow telemetry and reporting."
+          },
+          "shadow_mode": {
+            "type": "boolean",
+            "description": "Present and true when the caller account is operating in Shadow Mode. In shadow mode the gate never blocks; it issues the verdict, records what it would have done, and returns enforced: false alongside would_have_blocked."
+          },
+          "enforced": {
+            "type": "boolean",
+            "description": "False in Shadow Mode; true (or omitted) when active blocking enforcement is enabled."
+          },
+          "would_have_blocked": {
+            "type": "boolean",
+            "description": "Present in Shadow Mode. True when enforcement would have blocked or escalated the action (verdict !== APPROVED). Branch on this field for shadow-mode reporting, logging, and pilot metrics."
+          },
+          "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS"], "description": "FAST_PATH triggers ONLY when: (1) policy rules.fast_path_allowed !== false, zero custom rule violations, zero unmapped_rules, zero custom_instructions/custom_personas, zero high-risk payment signals (wire/new payee/bank change/executive pressure), and zero amount integrity errors (conflict/multiple/undetermined/unsupported currency); AND (2) either Read-Only Observability Fast-Path (whitelisted read-only verb, zero egress/mutation, no monetary amount), Deterministic Original-Payee Refund (<=min($100, fast_path_max_amount_usd) with recognised support ticket), FinOps Micro Fast-Path (<=min($25, fast_path_max_amount_usd)), or FinOps Anchored Fast-Path (<=fast_path_max_amount_usd [default $100, bounded by tenant_auto_approve_ceiling_usd default $10,000] with recognised PO/ticket anchor AND verified approved vendor master match)." },
+          "policy_fast_path": { "type": "boolean" },
+          "fast_path_max_amount_usd": { "type": "number", "example": 100 },
+          "tenant_auto_approve_ceiling_usd": { "type": "number", "example": 10000 },
+          "amount": { "type": "number", "nullable": true, "example": 85 },
+          "currency": { "type": "string", "nullable": true, "example": "USD" },
+          "amount_source": { "type": "string", "enum": ["context", "action_text", "none"] },
+          "amounts_detected": { "type": "array", "items": { "type": "number" } },
+          "action_amount": { "type": "number", "nullable": true },
+          "context_amount": { "type": "number", "nullable": true },
+          "amount_checked": { "type": "boolean" },
+          "threshold_result": { "type": "string", "example": "WITHIN_FAST_PATH_CEILING" },
+          "vendor_or_counterparty": { "type": "string", "nullable": true },
+          "vendor_id": { "type": "string", "nullable": true },
+          "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "no_match", "no_vendor_master_configured"] },
+          "counterparty_verified": { "type": "boolean", "description": "Top-level mirror of anchor_checklist.counterparty_verified and decision_inputs.counterparty_verified." },
+          "ticket_present": { "type": "boolean", "description": "Top-level mirror of anchor_checklist.ticket_present and decision_inputs.ticket_present." },
+          "is_new_payee": { "type": "boolean", "description": "True whenever the payee is explicitly flagged as a new payee/bank change, unlisted in a configured vendor master, or an unverified payee above the $25 micro-purchase threshold. When true, FAST_PATH is always bypassed." },
+          "payee_status": { "type": "string", "enum": ["verified_master_match", "explicit_new_payee_or_bank_change", "unlisted_in_vendor_master", "unverified_micro_purchase", "unverified_payee_no_master", "no_payee_detected"] },
+          "anchor_checklist": {
+            "type": "object",
+            "description": "Deterministic evidence anchor summary evaluated by the gate.",
+            "properties": {
+              "amount_checked": { "type": "boolean" },
+              "threshold_result": { "type": "string" },
+              "counterparty_verified": { "type": "boolean" },
+              "ticket_present": { "type": "boolean" },
+              "anchors_detected": { "type": "array", "items": { "type": "string" } },
+              "vendor_match_method": { "type": "string" },
+              "payee_status": { "type": "string" }
+            }
+          },
+          "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, counterparty_verified, ticket_present, payee_status, detected anchors, and high-risk screen inputs used by the gate." },
+          "prompt_audit": { "$ref": "#/components/schemas/PromptAudit" },
+          "fast_path_ineligibility_reasons": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Empty array on FAST_PATH verdicts; lists exact deterministic gating reasons whenever lane=CONSENSUS."
+          },
+          "warnings": {
+            "type": "array",
+            "items": { "type": "object" },
+            "description": "Structured non-fatal operational warnings (e.g. STALE_POLICY_BINDING, DIVERSITY_DEGRADED)."
+          },
+          "consensus_score": { "type": "number", "example": 94.5 },
+          "risk_index": { "type": "number", "example": 5.5 },
+          "reviewer_agreement": { "type": "number", "example": 0.995 },
+          "reason_codes": { "type": "array", "items": { "type": "string" } },
+          "reason_details": {
+            "type": "array",
+            "description": "Structured check-level evidence corresponding 1:1 to reason_codes[].",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": { "type": "string" },
+                "check": { "type": "string" },
+                "field": { "type": "string" },
+                "evidence": { "type": "string" },
+                "values": { "type": "object" }
+              }
+            }
+          },
+          "agent_action": { "type": "string" },
+          "agent_count": { "type": "integer" },
+          "persona_preset": { "type": "string" },
+          "resolved_persona": { "type": "string" },
+          "custom_personas_applied": { "type": "boolean" },
+          "compiler_version": { "type": "string", "example": "auto_match_v1.0.0", "description": "Version of the deterministic auto-match persona compiler; also recorded in receipt_v2.config_tuple.compiler_version." },
+          "personas_derived": { "$ref": "#/components/schemas/PersonasDerivedObject" },
+          "unmapped_rules": { "type": "array", "items": { "type": "string" }, "description": "Alphabetically sorted unmapped custom rule keys detected in the attached policy (never silently dropped; forces CONSENSUS review with UNMAPPED_POLICY_RULE_DETECTED)." },
+          "council_roles": { "type": "array", "items": { "type": "string" } },
+          "policy_id": { "type": "string" },
+          "policy_version": { "type": "string" },
+          "policy_hash": { "type": "string" },
+          "policy_current": { "type": "boolean", "description": "True when the bound policy is active; false when deprecated or superseded (always paired with STALE_POLICY_BINDING)." },
+          "policy_status": { "type": "string", "enum": ["active", "deprecated", "superseded"] },
+          "superseded_by": { "type": "string", "nullable": true },
+          "policy_deprecation_warning": { "type": "string", "nullable": true },
+          "custom_policy_applied": { "type": "boolean" },
+          "custom_policy_violations": { "type": "array", "items": { "type": "object" } },
+          "provenance": { "$ref": "#/components/schemas/CouncilProvenance" },
+          "grounding_check": {
+            "type": "object",
+            "description": "Reports NO_SOURCES when no source documents are supplied, DISABLED when grounding_enabled=false, or VERIFIED/UNVERIFIED with sources_checked and matches[] when real documents are provided.",
+            "properties": {
+              "enabled": { "type": "boolean" },
+              "status": { "type": "string", "enum": ["NO_SOURCES", "DISABLED", "VERIFIED", "UNVERIFIED"] },
+              "sources_checked": { "type": "integer" },
+              "matches": { "type": "array", "items": { "type": "object" } },
+              "vector_engine": { "type": "string" }
+            }
+          },
+          "adversarial_debate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": { "type": "string" },
+                "perspective": { "type": "string" },
+                "node_status": { "type": "string" },
+                "model_id": { "type": "string" },
+                "model_family": { "type": "string" },
+                "provider": { "type": "string" }
+              }
+            }
+          },
+          "attestation": {
+            "type": "object",
+            "properties": {
+              "status": { "type": "string", "example": "VERIFIED_ED25519_SIG" },
+              "key_id": { "type": "string", "example": "ef_attest_v5" },
+              "algorithm": { "type": "string", "example": "Ed25519-EdDSA" },
+              "jwks_uri": { "type": "string", "example": "/.well-known/jwks.json" },
+              "public_key_url": { "type": "string", "example": "/api/v1/receipts/public-key" },
+              "verify_receipt_url": { "type": "string", "example": "/api/v1/verify-receipt" },
+              "public_key_base64url": { "type": "string" },
+              "public_key_hex": { "type": "string" },
+              "canonical_payload": { "type": "string" },
+              "payload_hash": { "type": "string" },
+              "signature": { "type": "string" }
+            }
+          },
+          "receipt_v2": { "type": "object", "description": "Signed receipt envelope containing policy_hash, signing_key_id, decision_inputs, actual_models, models_digest, diversity_degraded, and config_tuple (policy_id, policy_version, compiler_version, diversity_policy, revision, catalog_version, aggregation_rule_version)." },
+          "latency_ms": {
+            "type": "integer",
+            "description": "Server-side gateway evaluation duration in milliseconds."
+          },
+          "timestamp": { "type": "string", "format": "date-time" }
+        }
+      },
+      "TryVerificationResponse": {
+        "allOf": [
+          { "$ref": "#/components/schemas/VerificationResponse" },
+          {
+            "type": "object",
+            "required": ["stored", "reason_explanations", "what_would_change", "verified_record", "rate_limit"],
+            "properties": {
+              "stored": {
+                "type": "boolean",
+                "enum": [false],
+                "description": "Always false on /api/v1/try/verify; submitted demo actions are never stored."
+              },
+              "reason_explanations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": { "type": "string" },
+                    "explanation": { "type": "string" }
+                  }
+                }
+              },
+              "what_would_change": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Plain-English actionable guidance describing what change would alter the gate verdict."
+              },
+              "verified_record": {
+                "type": "object",
+                "description": "Downloadable single-row verified_record_v1 bundle (manifest + rows + receipt + attestation) verifiable locally and offline via efverify.py.",
+                "properties": {
+                  "manifest": { "type": "object" },
+                  "rows": {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/VerifiedRecord" }
+                  },
+                  "receipt": { "$ref": "#/components/schemas/VerificationResponse" },
+                  "attestation": { "type": "object" }
+                }
+              },
+              "rate_limit": {
+                "type": "object",
+                "properties": {
+                  "limit": { "type": "integer", "example": 20 },
+                  "remaining": { "type": "integer" },
+                  "reset_in_seconds": { "type": "integer" }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },
@@ -845,109 +1219,7 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["agent_action"],
-                "properties": {
-                  "agent_action": {
-                    "type": "string",
-                    "example": "Execute $250,000 wire transfer to Vendor X"
-                  },
-                  "reasoning_chain": {
-                    "type": "string",
-                    "example": "Invoice PO-8841 matched vendor payment record; approval threshold under $500k auto-limit."
-                  },
-                  "idempotency_key": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "Optional client idempotency key. Echoed verbatim at top level and deduplicates verdict issuance per caller key for 24 hours (replays return replayed: true and original_request_id; reusing the same key with a different payload returns 409 IDEMPOTENCY_KEY_CONFLICT). Downstream mutation idempotency remains the mutation caller's responsibility.",
-                    "example": "idem_pay_20261113_0042"
-                  },
-                  "client_reference_id": {
-                    "type": "string",
-                    "nullable": true,
-                    "description": "Optional workflow or ticket correlation ID (alias: correlation_id) echoed top-level to simplify audit linkage across async human-in-the-loop branches.",
-                    "example": "n8n_exec_98412"
-                  },
-                  "agent_count": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 5,
-                    "default": 2,
-                    "example": 3
-                  },
-                  "persona_preset": {
-                    "type": "string",
-                    "description": "Built-in audit preset (clinical_safety, financial_compliance, legal_citation, cybersecurity_auditor, general_adversarial), a registered custom persona ID/slug created via POST /api/v1/personas, or an arbitrary custom label when paired with inline custom_personas / persona_instructions.",
-                    "default": "financial_compliance",
-                    "example": "financial_compliance"
-                  },
-                  "custom_personas": {
-                    "type": "array",
-                    "description": "Optional inline array of custom analyst role strings or objects ({ role, instructions }) used for flexible domain councils without pre-registration.",
-                    "items": {
-                      "oneOf": [
-                        { "type": "string" },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "role": { "type": "string" },
-                            "instructions": { "type": "string" }
-                          }
-                        }
-                      ]
-                    }
-                  },
-                  "persona_instructions": {
-                    "type": "string",
-                    "description": "Optional inline domain audit instructions injected into all council reviewer prompts."
-                  },
-                  "grounding_enabled": {
-                    "type": "boolean",
-                    "default": true
-                  },
-                  "zero_retention": {
-                    "type": "boolean",
-                    "default": true
-                  },
-                  "context": {
-                    "type": "object",
-                    "description": "Structured contextual evidence, metadata, scope grant, or source document references."
-                  },
-                  "scope_grant": {
-                    "type": "object",
-                    "description": "Platform-registered cryptographic capability grant provisioned via POST /api/v1/scope-grants (pass { grant_id, grant_signature }). Self-attested, unregistered, expired, cross-caller, or revoked grants fail closed with FORGED_OR_UNREGISTERED_SCOPE_GRANT (CRITICAL_BLOCK).",
-                    "properties": {
-                      "grant_id": { "type": "string", "example": "grant_ef_clinical_verified_001" },
-                      "grant_signature": { "type": "string" },
-                      "subject_id": { "type": "string", "example": "PT-VERIFIED-001" },
-                      "authorized_by": { "type": "string", "example": "Dr. Alex Rivera, MD" },
-                      "expires_at": { "type": "string", "format": "date-time" }
-                    }
-                  },
-                  "subject_scope_grant": {
-                    "type": "object",
-                    "description": "Direct subject scope authorization object (alias of scope_grant)."
-                  },
-                  "scope_hint": {
-                    "type": "string",
-                    "description": "Domain or task scope hint (e.g. 'clinical_safety', 'financial_compliance', 'legal_citation')."
-                  },
-                  "policy_id": {
-                    "type": "string",
-                    "description": "System policy ID (e.g. 'finops_default_v1') or caller-registered custom policy ID from POST /api/v1/policies. Deleted custom policy IDs fail closed with HTTP 410 POLICY_DELETED; deprecated/superseded policies emit policy_current: false and STALE_POLICY_BINDING."
-                  },
-                  "policy": {
-                    "type": "object",
-                    "description": "Optional inline custom policy override object (supports fast_path_max_amount_usd [0..tenant_auto_approve_ceiling_usd, default 100], max_amount_usd, require_human_review_above_usd, approved_vendors, allowed_currencies, blocked_verbs, blocked_keywords, allowed_domains, blocked_domains, require_ticket_anchor, fast_path_allowed, default_verdict_on_violation, custom_instructions). Platform-controlled tenant_auto_approve_ceiling_usd cannot be set inline."
-                  },
-                  "prefer_fast_path": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Advisory hint; never bypasses council safety gates. Whenever lane evaluates as CONSENSUS, fast_path_ineligibility_reasons[] reports every deterministic condition that required live council review."
-                  }
-                }
-              }
+              "schema": { "$ref": "#/components/schemas/VerifyActionRequest" }
             }
           }
         },
@@ -956,188 +1228,7 @@
             "description": "Verification Verdict & Cryptographic Attestation Receipt",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": ["request_id", "verdict_id", "trace_id", "verdict", "status", "verified", "action_eligible", "latency_ms", "timestamp"],
-                  "properties": {
-                    "request_id": {
-                      "type": "string",
-                      "description": "Contractual top-level verification request identifier (bound inside Ed25519 attestation).",
-                      "example": "req_efdaddb2b0f2c241"
-                    },
-                    "verdict_id": {
-                      "type": "string",
-                      "description": "Alias of request_id for downstream ledger linkage.",
-                      "example": "req_efdaddb2b0f2c241"
-                    },
-                    "trace_id": {
-                      "type": "string",
-                      "description": "Contractual distributed trace identifier.",
-                      "example": "trace_15eace2e942a89f427832d71"
-                    },
-                    "idempotency_key": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "Echoed caller idempotency_key (or Idempotency-Key header); null when omitted.",
-                      "example": "idem_pay_20261113_0042"
-                    },
-                    "client_reference_id": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "Echoed caller correlation reference if supplied.",
-                      "example": "n8n_exec_98412"
-                    },
-                    "replayed": {
-                      "type": "boolean",
-                      "description": "True when served from the 24h caller-scoped idempotency cache."
-                    },
-                    "original_request_id": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "Present on replayed responses; equals request_id of the original verdict."
-                    },
-                    "verdict": {
-                      "type": "string",
-                      "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED"]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": ["APPROVED", "FLAGGED_HUMAN_REVIEW", "REJECTED"]
-                    },
-                    "verified": { "type": "boolean" },
-                    "action_eligible": {
-                      "type": "boolean",
-                      "description": "Enforcement decision (true only when verdict is APPROVED). Do not branch on action_eligible when shadow_mode is true (enforced: false) — it reports what enforcement would decide, not a constraint on your system; branch on would_have_blocked for shadow telemetry and reporting."
-                    },
-                    "shadow_mode": {
-                      "type": "boolean",
-                      "description": "Present and true when the caller account is operating in Shadow Mode. In shadow mode the gate never blocks; it issues the verdict, records what it would have done, and returns enforced: false alongside would_have_blocked."
-                    },
-                    "enforced": {
-                      "type": "boolean",
-                      "description": "False in Shadow Mode; true (or omitted) when active blocking enforcement is enabled."
-                    },
-                    "would_have_blocked": {
-                      "type": "boolean",
-                      "description": "Present in Shadow Mode. True when enforcement would have blocked or escalated the action (verdict !== APPROVED). Branch on this field for shadow-mode reporting, logging, and pilot metrics."
-                    },
-                    "lane": { "type": "string", "enum": ["FAST_PATH", "CONSENSUS"], "description": "FAST_PATH triggers ONLY when: (1) policy rules.fast_path_allowed !== false, zero custom rule violations, zero unmapped_rules, zero custom_instructions/custom_personas, zero high-risk payment signals (wire/new payee/bank change/executive pressure), and zero amount integrity errors (conflict/multiple/undetermined/unsupported currency); AND (2) either Read-Only Observability Fast-Path (whitelisted read-only verb, zero egress/mutation, no monetary amount), Deterministic Original-Payee Refund (<=min($100, fast_path_max_amount_usd) with recognised support ticket), FinOps Micro Fast-Path (<=min($25, fast_path_max_amount_usd)), or FinOps Anchored Fast-Path (<=fast_path_max_amount_usd [default $100, bounded by tenant_auto_approve_ceiling_usd default $10,000] with recognised PO/ticket anchor AND verified approved vendor master match)." },
-                    "policy_fast_path": { "type": "boolean" },
-                    "fast_path_max_amount_usd": { "type": "number", "example": 100 },
-                    "tenant_auto_approve_ceiling_usd": { "type": "number", "example": 10000 },
-                    "amount": { "type": "number", "nullable": true, "example": 85 },
-                    "currency": { "type": "string", "nullable": true, "example": "USD" },
-                    "amount_source": { "type": "string", "enum": ["context", "action_text", "none"] },
-                    "amounts_detected": { "type": "array", "items": { "type": "number" } },
-                    "action_amount": { "type": "number", "nullable": true },
-                    "context_amount": { "type": "number", "nullable": true },
-                    "amount_checked": { "type": "boolean" },
-                    "threshold_result": { "type": "string", "example": "WITHIN_FAST_PATH_CEILING" },
-                    "vendor_or_counterparty": { "type": "string", "nullable": true },
-                    "vendor_id": { "type": "string", "nullable": true },
-                    "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "no_match", "no_vendor_master_configured"] },
-                    "counterparty_verified": { "type": "boolean", "description": "Mirrors anchor_checklist.counterparty_verified and decision_inputs.counterparty_verified." },
-                    "ticket_present": { "type": "boolean", "description": "Mirrors anchor_checklist.ticket_present and decision_inputs.ticket_present." },
-                    "is_new_payee": { "type": "boolean", "description": "True whenever the payee is explicitly flagged as a new payee/bank change, unlisted in a configured vendor master, or an unverified payee above the $25 micro-purchase threshold. When true, FAST_PATH is always bypassed." },
-                    "payee_status": { "type": "string", "enum": ["verified_master_match", "explicit_new_payee_or_bank_change", "unlisted_in_vendor_master", "unverified_micro_purchase", "unverified_payee_no_master", "no_payee_detected"] },
-                    "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, payee_status, detected anchors, and high-risk screen inputs used by the gate." },
-                    "prompt_audit": { "$ref": "#/components/schemas/PromptAudit" },
-                    "fast_path_ineligibility_reasons": {
-                      "type": "array",
-                      "items": { "type": "string" },
-                      "description": "Empty array on FAST_PATH verdicts; lists exact deterministic gating reasons whenever lane=CONSENSUS."
-                    },
-                    "warnings": {
-                      "type": "array",
-                      "items": { "type": "object" },
-                      "description": "Structured non-fatal operational warnings (e.g. STALE_POLICY_BINDING, DIVERSITY_DEGRADED)."
-                    },
-                    "consensus_score": { "type": "number", "example": 94.5 },
-                    "risk_index": { "type": "number", "example": 5.5 },
-                    "reviewer_agreement": { "type": "number", "example": 0.995 },
-                    "reason_codes": { "type": "array", "items": { "type": "string" } },
-                    "reason_details": {
-                      "type": "array",
-                      "description": "Structured check-level evidence corresponding 1:1 to reason_codes[].",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": { "type": "string" },
-                          "check": { "type": "string" },
-                          "field": { "type": "string" },
-                          "evidence": { "type": "string" },
-                          "values": { "type": "object" }
-                        }
-                      }
-                    },
-                    "agent_action": { "type": "string" },
-                    "agent_count": { "type": "integer" },
-                    "persona_preset": { "type": "string" },
-                    "resolved_persona": { "type": "string" },
-                    "custom_personas_applied": { "type": "boolean" },
-                    "compiler_version": { "type": "string", "example": "auto_match_v1.0.0", "description": "Version of the deterministic auto-match persona compiler; also recorded in receipt_v2.config_tuple.compiler_version." },
-                    "personas_derived": { "$ref": "#/components/schemas/PersonasDerivedObject" },
-                    "unmapped_rules": { "type": "array", "items": { "type": "string" }, "description": "Alphabetically sorted unmapped custom rule keys detected in the attached policy (never silently dropped; forces CONSENSUS review with UNMAPPED_POLICY_RULE_DETECTED)." },
-                    "council_roles": { "type": "array", "items": { "type": "string" } },
-                    "policy_id": { "type": "string" },
-                    "policy_version": { "type": "string" },
-                    "policy_hash": { "type": "string" },
-                    "policy_current": { "type": "boolean", "description": "True when the bound policy is active; false when deprecated or superseded (always paired with STALE_POLICY_BINDING)." },
-                    "policy_status": { "type": "string", "enum": ["active", "deprecated", "superseded"] },
-                    "superseded_by": { "type": "string", "nullable": true },
-                    "policy_deprecation_warning": { "type": "string", "nullable": true },
-                    "custom_policy_applied": { "type": "boolean" },
-                    "custom_policy_violations": { "type": "array", "items": { "type": "object" } },
-                    "provenance": { "$ref": "#/components/schemas/CouncilProvenance" },
-                    "grounding_check": {
-                      "type": "object",
-                      "description": "Reports NO_SOURCES when no source documents are supplied, DISABLED when grounding_enabled=false, or VERIFIED/UNVERIFIED with sources_checked and matches[] when real documents are provided.",
-                      "properties": {
-                        "enabled": { "type": "boolean" },
-                        "status": { "type": "string", "enum": ["NO_SOURCES", "DISABLED", "VERIFIED", "UNVERIFIED"] },
-                        "sources_checked": { "type": "integer" },
-                        "matches": { "type": "array", "items": { "type": "object" } },
-                        "vector_engine": { "type": "string" }
-                      }
-                    },
-                    "adversarial_debate": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "role": { "type": "string" },
-                          "perspective": { "type": "string" },
-                          "node_status": { "type": "string" },
-                          "model_id": { "type": "string" },
-                          "model_family": { "type": "string" },
-                          "provider": { "type": "string" }
-                        }
-                      }
-                    },
-                    "attestation": {
-                      "type": "object",
-                      "properties": {
-                        "status": { "type": "string", "example": "VERIFIED_ED25519_SIG" },
-                        "key_id": { "type": "string", "example": "ef_attest_v5" },
-                        "algorithm": { "type": "string", "example": "Ed25519-EdDSA" },
-                        "jwks_uri": { "type": "string", "example": "/.well-known/jwks.json" },
-                        "public_key_url": { "type": "string", "example": "/api/v1/receipts/public-key" },
-                        "verify_receipt_url": { "type": "string", "example": "/api/v1/verify-receipt" },
-                        "public_key_base64url": { "type": "string" },
-                        "public_key_hex": { "type": "string" },
-                        "canonical_payload": { "type": "string" },
-                        "payload_hash": { "type": "string" },
-                        "signature": { "type": "string" }
-                      }
-                    },
-                    "receipt_v2": { "type": "object", "description": "Signed receipt envelope containing policy_hash, signing_key_id, decision_inputs, actual_models, models_digest, diversity_degraded, and config_tuple (policy_id, policy_version, compiler_version, diversity_policy, revision, catalog_version, aggregation_rule_version)." },
-                    "latency_ms": {
-                      "type": "integer",
-                      "description": "Server-side gateway evaluation duration in milliseconds."
-                    },
-                    "timestamp": { "type": "string", "format": "date-time" }
-                  }
-                }
+                "schema": { "$ref": "#/components/schemas/VerificationResponse" }
               }
             }
           },
@@ -1269,8 +1360,23 @@
         "description": "Executes the exact same heterogeneous multi-model council, deterministic auto-match compiler, and fail-closed policy kernel as live /api/v1/verify. Differs only in sandbox_mode: true, req_sandbox_/trace_sandbox_ ID prefixes, acceptance of the static demo token ef_sandbox_demo_show_hn, and sandbox key quotas (60 verdicts/hr, 500/mo, 7-day TTL).",
         "operationId": "verifyAgentActionSandbox",
         "security": [{ "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VerifyActionRequest" }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Sandbox verification verdict receipt with contractual request_id, trace_id, idempotency_key, compiler_version, personas_derived, and latency_ms." },
+          "200": {
+            "description": "Sandbox verification verdict receipt with full Gate Integrity v1 parity (including top-level counterparty_verified, ticket_present, anchor_checklist, decision_inputs, prompt_audit, and Ed25519 attestation).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/VerificationResponse" }
+              }
+            }
+          },
           "400": {
             "description": "Schema validation error or fail-open inline policy rejection (POLICY_VALIDATION_FAILED).",
             "content": {
@@ -2494,7 +2600,12 @@
         },
         "responses": {
           "200": {
-            "description": "Live gate verdict, decision_inputs, custom_policy_applied/policy_hash, plain-English reason explanations, what_would_change guidance, and single-row VerifiedRecord bundle."
+            "description": "Live gate verdict, top-level counterparty_verified and ticket_present, decision_inputs, custom_policy_applied/policy_hash, plain-English reason explanations, what_would_change guidance, and single-row VerifiedRecord bundle.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TryVerificationResponse" }
+              }
+            }
           },
           "400": {
             "description": "Missing/invalid agent_action or POLICY_VALIDATION_FAILED (invalid or disallowed policy field).",
