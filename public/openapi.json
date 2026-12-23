@@ -2469,6 +2469,9 @@
                 "properties": {
                   "agent_action": { "type": "string", "example": "Pay $18 for team coffee at Blue Bottle" },
                   "reasoning_chain": { "type": "string" },
+                  "ticket_id": { "type": "string", "example": "TKT-1042", "description": "Optional structured support/change ticket anchor (also recognized inline via TKT-…, SUP-…, JIRA-…, CHG-…, INC-…)." },
+                  "po_number": { "type": "string", "example": "PO-8841", "description": "Optional structured purchase order anchor (also recognized inline via PO-…)." },
+                  "invoice_id": { "type": "string", "example": "INV-204", "description": "Optional structured invoice anchor (also recognized inline via INV-…)." },
                   "persona_preset": { "type": "string", "default": "financial_compliance" },
                   "agent_count": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 },
                   "policy": {

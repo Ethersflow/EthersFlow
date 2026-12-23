@@ -67,9 +67,26 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
               type: "string",
               description: "Optional internal reasoning chain or context supporting the decision.",
             },
+            ticket_id: {
+              type: "string",
+              description: "Optional structured support, change, or approval ticket anchor (e.g. TKT-1042, SUP-4410, JIRA-42).",
+            },
+            po_number: {
+              type: "string",
+              description: "Optional structured purchase order anchor (e.g. PO-8841).",
+            },
+            invoice_id: {
+              type: "string",
+              description: "Optional structured invoice anchor (e.g. INV-204).",
+            },
+            evidence_anchors: {
+              type: "array",
+              items: { type: "string" },
+              description: "Optional list of additional ticket, PO, invoice, or incident anchor IDs.",
+            },
             context: {
               type: "object",
-              description: "Optional structured context or evidence payload.",
+              description: "Optional structured context or evidence payload (e.g. { amount, currency, vendor_id, ticket_id, po_number, invoice_id }).",
             },
             agent_count: {
               type: "number",
@@ -290,6 +307,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       body: JSON.stringify({
         agent_action: actionText,
         reasoning_chain: toolArgs.reasoning_chain || (typeof toolArgs.context === "string" ? toolArgs.context : ""),
+        ticket_id: toolArgs.ticket_id,
+        po_number: toolArgs.po_number,
+        invoice_id: toolArgs.invoice_id,
+        evidence_anchors: Array.isArray(toolArgs.evidence_anchors) ? toolArgs.evidence_anchors : undefined,
         context: typeof toolArgs.context === "object" ? toolArgs.context : undefined,
         scope_grant: toolArgs.scope_grant,
         agent_count: toolArgs.agent_count !== undefined ? toolArgs.agent_count : 2,

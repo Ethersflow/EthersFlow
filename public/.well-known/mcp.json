@@ -37,6 +37,11 @@
       "required_inputs": ["agent_action"],
       "optional_inputs": [
         "reasoning_chain",
+        "ticket_id",
+        "po_number",
+        "invoice_id",
+        "evidence_anchors",
+        "context",
         "agent_count",
         "persona_preset",
         "custom_personas",

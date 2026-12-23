@@ -28,6 +28,27 @@
               "type": "string",
               "description": "The reasoning or context leading to this action."
             },
+            "ticket_id": {
+              "type": "string",
+              "description": "Optional structured support, change, or approval ticket anchor (e.g. TKT-1042, SUP-4410, JIRA-42)."
+            },
+            "po_number": {
+              "type": "string",
+              "description": "Optional structured purchase order anchor (e.g. PO-8841)."
+            },
+            "invoice_id": {
+              "type": "string",
+              "description": "Optional structured invoice anchor (e.g. INV-204)."
+            },
+            "evidence_anchors": {
+              "type": "array",
+              "items": { "type": "string" },
+              "description": "Optional list of additional ticket, PO, invoice, or incident anchor IDs."
+            },
+            "context": {
+              "type": "object",
+              "description": "Optional structured context payload (e.g. { amount, currency, vendor_id, ticket_id, po_number, invoice_id })."
+            },
             "agent_count": {
               "type": "number",
               "description": "Number of adversarial audit nodes (1 to 5, default 2)."
