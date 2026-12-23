@@ -1036,6 +1036,8 @@
                     "vendor_or_counterparty": { "type": "string", "nullable": true },
                     "vendor_id": { "type": "string", "nullable": true },
                     "vendor_match_method": { "type": "string", "enum": ["exact_vendor_id", "normalized_master_match", "no_match", "no_vendor_master_configured"] },
+                    "counterparty_verified": { "type": "boolean", "description": "Mirrors anchor_checklist.counterparty_verified and decision_inputs.counterparty_verified." },
+                    "ticket_present": { "type": "boolean", "description": "Mirrors anchor_checklist.ticket_present and decision_inputs.ticket_present." },
                     "is_new_payee": { "type": "boolean", "description": "True whenever the payee is explicitly flagged as a new payee/bank change, unlisted in a configured vendor master, or an unverified payee above the $25 micro-purchase threshold. When true, FAST_PATH is always bypassed." },
                     "payee_status": { "type": "string", "enum": ["verified_master_match", "explicit_new_payee_or_bank_change", "unlisted_in_vendor_master", "unverified_micro_purchase", "unverified_payee_no_master", "no_payee_detected"] },
                     "decision_inputs": { "type": "object", "description": "Authoritative parsed amount, currency, threshold comparison, vendor master result, payee_status, detected anchors, and high-risk screen inputs used by the gate." },
