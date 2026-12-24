@@ -1313,6 +1313,9 @@
           "410": {
             "description": "Referenced Custom Policy Was Deleted (POLICY_DELETED — policy_current: false, status: FAIL_CLOSED, verdict: REJECTED, action_eligible: false, approval_blocked: true)"
           },
+          "429": {
+            "description": "Plan, API Key, Sandbox, or Audit Run Quota Exceeded — Fail-closed (PLAN_LIMIT_EXCEEDED: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true, policy_fast_path=false, council_checks=0, kernel_decisions=0, remaining=0; includes legacy_error_code when applicable)."
+          },
           "502": {
             "description": "Upstream Council Providers Unreachable or Quorum Insufficient — Non-overridable runtime fail-closed invariant (GATEWAY_UPSTREAM_UNREACHABLE / GATEWAY_QUORUM_INSUFFICIENT: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
             "content": {
@@ -1452,6 +1455,9 @@
             }
           },
           "401": { "description": "Authentication failed." },
+          "429": {
+            "description": "Plan or Sandbox Quota Exceeded — Fail-closed (PLAN_LIMIT_EXCEEDED: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true, policy_fast_path=false, council_checks=0, kernel_decisions=0, remaining=0; includes legacy_error_code when applicable)."
+          },
           "502": {
             "description": "Upstream Council Providers Unreachable or Quorum Insufficient — Non-overridable runtime fail-closed invariant (GATEWAY_UPSTREAM_UNREACHABLE / GATEWAY_QUORUM_INSUFFICIENT: status=FAIL_CLOSED, verdict=REJECTED, action_eligible=false, approval_blocked=true).",
             "content": {
