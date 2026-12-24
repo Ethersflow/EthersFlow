@@ -14,10 +14,6 @@
     {
       "url": "https://www.ethersflow.com",
       "description": "Production API Gateway"
-    },
-    {
-      "url": "http://localhost:3000",
-      "description": "Local Development Server"
     }
   ],
   "security": [
@@ -370,7 +366,13 @@
           "revokedAt": { "type": "string", "format": "date-time", "nullable": true },
           "lastUsedAt": { "type": "string", "format": "date-time", "nullable": true },
           "last_used_at": { "type": "string", "format": "date-time", "nullable": true },
-          "last_used_ip": { "type": "string", "nullable": true }
+          "last_used_ip": { "type": "string", "nullable": true },
+          "key_mode": { "type": "string", "enum": ["live", "sandbox", "import_only"], "default": "live" },
+          "scopes": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["verify:write", "import:write", "usage:read", "receipts:read", "admin:write"] },
+            "example": ["import:write", "usage:read", "receipts:read"]
+          }
         }
       },
       "CouncilProvenance": {
@@ -482,6 +484,20 @@
           "by_model_family": { "type": "array", "items": { "type": "object" } },
           "by_key": { "type": "array", "items": { "type": "object" } },
           "by_day": { "type": "array", "items": { "type": "object" } },
+          "imported": {
+            "type": "object",
+            "description": "Breakdown of retroactively imported actions, kept distinct from live gate calls.",
+            "properties": {
+              "total_verdicts": { "type": "integer" },
+              "council_reviewed": { "type": "integer" },
+              "screened_only": { "type": "integer" },
+              "council_checks": { "type": "integer" },
+              "kernel_decisions": { "type": "integer" },
+              "cost_usd": { "type": "number" },
+              "by_source": { "type": "object" },
+              "by_job": { "type": "object" }
+            }
+          },
           "reconciliation": {
             "type": "object",
             "properties": {
@@ -765,7 +781,11 @@
           "amount": { "type": "number" },
           "currency": { "type": "string" },
           "vendor_or_counterparty": { "type": "string" },
-          "actor_seat": { "type": "string" }
+          "actor_seat": { "type": "string" },
+          "source": { "type": "string", "enum": ["otel", "langfuse", "stripe", "langsmith", "github", "upload"], "description": "Origin system for retroactive import deduplication and Verdicts & Logs filtering." },
+          "source_ref": { "type": "string", "description": "Stable upstream identifier (e.g. tool_use_id, observation id, event id). Required when source is set; duplicates on (account, source, source_ref) are skipped." },
+          "zero_retention": { "type": "boolean", "description": "When true, strips agent_action and reasoning_chain from stored records while preserving signed receipts." },
+          "import_job_id": { "type": "string", "description": "Optional batch job identifier echoed onto every ingested verdict." }
         }
       },
       "RetroactiveImportResponse": {
@@ -773,9 +793,16 @@
         "required": ["request_id", "retroactive", "total_ingested", "summary", "receipts"],
         "properties": {
           "request_id": { "type": "string" },
+          "import_job_id": { "type": "string" },
+          "idempotent_replay": { "type": "boolean" },
           "account_id": { "type": "string", "nullable": true },
           "retroactive": { "type": "boolean", "example": true },
+          "evaluated_retroactively": { "type": "boolean", "example": true },
+          "framing": { "type": "string" },
+          "retention_clock_starts_from": { "type": "string", "example": "evaluated_at" },
+          "retention_note": { "type": "string" },
           "total_ingested": { "type": "integer" },
+          "skipped_items": { "type": "array", "items": { "type": "object" } },
           "summary": {
             "type": "object",
             "properties": {
@@ -783,8 +810,14 @@
               "flagged": { "type": "integer" },
               "rejected": { "type": "integer" },
               "unverifiable_historical": { "type": "integer" },
+              "screened_only": { "type": "integer" },
+              "council_reviewed": { "type": "integer" },
+              "skipped_duplicates": { "type": "integer" },
+              "upgrade_required": { "type": "boolean" },
+              "allowance_remaining": { "type": "integer", "nullable": true },
               "would_have_blocked": { "type": "integer" },
-              "by_system": { "type": "array", "items": { "type": "object" } }
+              "by_system": { "type": "array", "items": { "type": "object" } },
+              "by_source": { "type": "array", "items": { "type": "object" } }
             }
           },
           "briefing_pack_url": { "type": "string", "example": "/api/v1/import/briefing-pack" },
@@ -1594,12 +1627,30 @@
     },
     "/api/v1/keys/create": {
       "post": {
-        "summary": "Issue Live API Key (Account-Gated)",
-        "description": "Provisions a new active ef_live_... Bearer key bound to an authenticated EthersFlow account with a default 365-day expiration (configurable via expires_in_days or explicit expires_at: null). Raw key secret is returned once and stored as a SHA-256 hash only.",
+        "summary": "Issue Live or Import-Only API Key (Account-Gated)",
+        "description": "Provisions a new active ef_live_... Bearer key bound to an authenticated EthersFlow account with a default 365-day expiration (configurable via expires_in_days or explicit expires_at: null). Supports key_mode: \"import_only\" (scopes: [\"import:write\", \"usage:read\", \"receipts:read\"]) so retroactive import CLIs cannot call live /api/v1/verify. Raw key secret is returned once and stored as a SHA-256 hash only.",
         "operationId": "createApiKey",
         "security": [{ "AccountSessionAuth": [] }],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "key_mode": { "type": "string", "enum": ["live", "import_only"] },
+                  "scopes": {
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["verify:write", "import:write", "usage:read", "receipts:read", "admin:write"] }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Issued API key object (raw key shown once, with expires_at)." },
+          "200": { "description": "Issued API key object (raw key shown once, with expires_at and scopes)." },
           "401": { "description": "Account authentication required (ACCOUNT_AUTHENTICATION_REQUIRED)." }
         }
       }
@@ -2466,9 +2517,9 @@
     "/api/v1/shadow/activate": {
       "post": {
         "summary": "Activate 14-Day Audit Run (Audit-Only Mode)",
-        "description": "Activates a free 14-day (or one month-end) Audit Run on the authenticated account capped at 2,000 actions and pinned to one declared action_class.",
+        "description": "Activates a free 14-day (or one month-end) Audit Run on the authenticated account capped at 2,000 actions. Accepts either an account session token or an API key. action_class is optional and defaults to ap_invoice_approval (one free change allowed via PUT /api/v1/shadow/action-class).",
         "operationId": "activateAuditRun",
-        "security": [{ "AccountSessionAuth": [] }],
+        "security": [{ "AccountSessionAuth": [] }, { "BearerAuth": [] }],
         "requestBody": {
           "required": false,
           "content": {
@@ -2476,7 +2527,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "action_class": { "type": "string", "example": "ap_invoice_approval" }
+                  "action_class": { "type": "string", "default": "ap_invoice_approval", "example": "ap_invoice_approval" }
                 }
               }
             }
@@ -2484,7 +2535,33 @@
         },
         "responses": {
           "200": { "description": "Audit Run activated" },
-          "401": { "description": "Missing or invalid account session token" }
+          "401": { "description": "Missing or invalid account session token or API key" }
+        }
+      }
+    },
+    "/api/v1/shadow/action-class": {
+      "put": {
+        "summary": "Change Audit Run Action Class (One Free Change)",
+        "description": "Allows updating the pinned action_class once during an active Audit Run without contacting support. A second change returns 409 ACTION_CLASS_CHANGE_ALREADY_USED.",
+        "operationId": "updateAuditRunActionClass",
+        "security": [{ "AccountSessionAuth": [] }, { "BearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["action_class"],
+                "properties": {
+                  "action_class": { "type": "string", "example": "coding_agent" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Action class updated (free change consumed)" },
+          "409": { "description": "Free action class change already used (ACTION_CLASS_CHANGE_ALREADY_USED)" }
         }
       }
     },
@@ -2493,10 +2570,10 @@
         "summary": "Activate 14-Day Audit Run (Alias)",
         "description": "Canonical alias for POST /api/v1/shadow/activate.",
         "operationId": "activateAuditRunAlias",
-        "security": [{ "AccountSessionAuth": [] }],
+        "security": [{ "AccountSessionAuth": [] }, { "BearerAuth": [] }],
         "responses": {
           "200": { "description": "Audit Run activated" },
-          "401": { "description": "Missing or invalid account session token" }
+          "401": { "description": "Missing or invalid account session token or API key" }
         }
       }
     },
@@ -2526,8 +2603,8 @@
     },
     "/api/v1/shadow/export": {
       "get": {
-        "summary": "Export Audit Run Verified Record (JSON Manifest or 41-Column CSV)",
-        "description": "Returns the canonical 41-field Verified Record across the caller's durable/audit history with identical columns whether bare or ?include=transcripts,review, and exact 41-column RFC-4180 CSV parity when format=csv.",
+        "summary": "Export Verified Record (All Verdict Modes · JSON Manifest or CSV)",
+        "description": "Returns the Verified Record across all verdict modes (audit_only, enforced, and sandbox by default unless include_sandbox=false), including mode, council_checks, kernel_decisions, manifest.export_scope, and summary.by_mode.",
         "operationId": "exportVerifiedRecord",
         "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
         "parameters": [
@@ -2536,6 +2613,7 @@
           { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
           { "name": "action_class", "in": "query", "required": false, "schema": { "type": "string" } },
           { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "include_sandbox", "in": "query", "required": false, "schema": { "type": "boolean", "default": true } },
           { "name": "include", "in": "query", "required": false, "schema": { "type": "string" } }
         ],
         "responses": {
@@ -2578,12 +2656,25 @@
         }
       }
     },
+    "/api/v1/import/sources": {
+      "get": {
+        "summary": "List Supported Retroactive Import Sources",
+        "description": "Returns the field mapping version, confirmed source build order (otel, langfuse, stripe, langsmith, github, upload), import cost rule, privacy contract, and retention note used by @ethersflow/import.",
+        "operationId": "listImportSources",
+        "responses": {
+          "200": { "description": "Retroactive import source catalog and mapping version" }
+        }
+      }
+    },
     "/api/v1/import": {
       "post": {
         "summary": "Retroactive Historical Action Ingestion",
-        "description": "Evaluates 1 to 500 historical agent actions through the exact same decision pipeline as live /api/v1/verify (marking retroactive: true strictly as metadata), while returning honest verdict: null and verdict_band: UNVERIFIABLE_HISTORICAL whenever requested historical policies or model versions are unavailable.",
+        "description": "Evaluates 1 to 500 historical agent actions through the exact same decision pipeline as live /api/v1/verify (marking retroactive: true strictly as metadata). Requires import:write or verify:write scope. Deterministic kernel screens every item free; council reviews run only within the account's allowance and excess council-needing items return verdict: null with verdict_band: SCREENED_ONLY (never silently dropped or charged). Deduplicates on (account, source, source_ref) and supports batch Idempotency-Key replays.",
         "operationId": "importHistoricalActions",
         "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
+        "parameters": [
+          { "name": "Idempotency-Key", "in": "header", "required": false, "schema": { "type": "string" }, "description": "Optional batch idempotency key; identical retries return idempotent_replay: true without creating duplicate rows." }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -2591,6 +2682,9 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "source": { "type": "string", "enum": ["otel", "langfuse", "stripe", "langsmith", "github", "upload"] },
+                  "import_job_id": { "type": "string" },
+                  "zero_retention": { "type": "boolean" },
                   "system_id": { "type": "string" },
                   "persona_preset": { "type": "string" },
                   "policy_id": { "type": "string" },
@@ -2607,26 +2701,29 @@
         },
         "responses": {
           "200": {
-            "description": "Ingested and cryptographically signed historical verdict receipts",
+            "description": "Ingested and cryptographically signed historical verdict receipts (including skipped duplicate count and screened_only count)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/RetroactiveImportResponse" } }
             }
           },
-          "400": { "description": "Invalid import payload or occurred_at timestamp" },
-          "401": { "description": "Authentication required" }
+          "400": { "description": "Invalid import payload, invalid source, missing source_ref, or invalid occurred_at timestamp" },
+          "401": { "description": "Authentication required" },
+          "403": { "description": "API key lacks import:write or verify:write scope" }
         }
       }
     },
     "/api/v1/import/briefing-pack": {
       "get": {
         "summary": "Generate Signed Forensic Briefing Pack",
-        "description": "Aggregates live and retroactively ingested verdicts across workflows into an Ed25519-signed BriefingPack with anomalies_timeline, per-system exposure, and exact reconciliation (would_have_blocked === sum of blocking verdicts).",
+        "description": "Aggregates live and retroactively ingested verdicts across workflows into an Ed25519-signed BriefingPack clearly framed as evaluated retroactively (evaluated_retroactively: true), with separate screened_only and unverifiable_historical buckets, anomalies_timeline, per-system exposure, and exact reconciliation (would_have_blocked === sum of blocking verdicts).",
         "operationId": "getBriefingPack",
         "security": [{ "BearerAuth": [] }, { "AccountSessionAuth": [] }],
         "parameters": [
           { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
           { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" } },
-          { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } }
+          { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "source", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "import_job_id", "in": "query", "required": false, "schema": { "type": "string" } }
         ],
         "responses": {
           "200": {
@@ -2724,6 +2821,9 @@
           { "name": "lane", "in": "query", "required": false, "schema": { "type": "string" } },
           { "name": "action_class", "in": "query", "required": false, "schema": { "type": "string" } },
           { "name": "system_id", "in": "query", "required": false, "schema": { "type": "string" } },
+          { "name": "source", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Filter by live, imported, or import source enum (otel, langfuse, stripe, langsmith, github, upload)." },
+          { "name": "retroactive", "in": "query", "required": false, "schema": { "type": "boolean" } },
+          { "name": "import_job_id", "in": "query", "required": false, "schema": { "type": "string" } },
           { "name": "pending_review", "in": "query", "required": false, "schema": { "type": "boolean" } },
           { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "default": 50 } },
           { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer", "default": 0 } }

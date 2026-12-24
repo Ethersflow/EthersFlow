@@ -122,10 +122,11 @@ def decode_b64url(s: str) -> bytes:
 # ETHERSFLOW VERIFIER CLIENT CLASS
 # ============================================================================
 class EthersFlowVerifier:
-    def __init__(self, base_url: str = DEFAULT_BASE_URL, api_key: str = DEFAULT_API_KEY, history_file: Optional[str] = None):
+    def __init__(self, base_url: str = DEFAULT_BASE_URL, api_key: str = DEFAULT_API_KEY, history_file: Optional[str] = None, jwks_file: Optional[str] = None):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.history_file = history_file or os.getenv("ETHERSFLOW_JWKS_HISTORY_FILE") or None
+        self.jwks_file = jwks_file or os.getenv("ETHERSFLOW_JWKS_FILE") or None
         self._jwks_cache: Optional[Dict[str, Any]] = None
         self._history_cache: Optional[Dict[str, Any]] = None
 
@@ -157,7 +158,11 @@ class EthersFlowVerifier:
 
     def get_jwks(self, refresh: bool = False) -> Dict[str, Any]:
         if not self._jwks_cache or refresh:
-            self._jwks_cache = self._http_get("/.well-known/jwks.json")
+            if self.jwks_file and os.path.isfile(self.jwks_file):
+                with open(self.jwks_file, "r", encoding="utf-8") as f:
+                    self._jwks_cache = json.load(f)
+            else:
+                self._jwks_cache = self._http_get("/.well-known/jwks.json")
         return self._jwks_cache
 
     def get_jwks_history(self, refresh: bool = False) -> Optional[Dict[str, Any]]:
@@ -435,6 +440,13 @@ class EthersFlowVerifier:
                     "error": code if code in known_codes else "SIGNATURE_INVALID",
                     "message": f"Verification failed: {code}"
                 }
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as net_err:
+            if local_only:
+                return {
+                    "verified": False,
+                    "error": "NETWORK_ERROR",
+                    "message": f"Network failure while fetching JWKS ({net_err}). Pass --jwks-file <path> or set ETHERSFLOW_JWKS_FILE for offline verification."
+                }
         except Exception as e:
             if local_only:
                 return {"verified": False, "error": "CRYPTO_ERROR", "message": f"Error during local verification: {e}"}
@@ -569,33 +581,51 @@ def run_demo(verifier: EthersFlowVerifier):
 
 
 def main():
-    verifier = EthersFlowVerifier()
-    if len(sys.argv) < 2 or sys.argv[1] == "demo":
+    args = list(sys.argv[1:])
+    jwks_file = None
+    history_file = None
+    while "--jwks-file" in args:
+        idx = args.index("--jwks-file")
+        if idx + 1 >= len(args):
+            print("✗ Error: --jwks-file requires a path")
+            sys.exit(2)
+        jwks_file = args[idx + 1]
+        del args[idx:idx + 2]
+    while "--history-file" in args:
+        idx = args.index("--history-file")
+        if idx + 1 >= len(args):
+            print("✗ Error: --history-file requires a path")
+            sys.exit(2)
+        history_file = args[idx + 1]
+        del args[idx:idx + 2]
+
+    verifier = EthersFlowVerifier(jwks_file=jwks_file, history_file=history_file)
+    if not args or args[0] == "demo":
         run_demo(verifier)
-    elif sys.argv[1] in ["verify-file", "verify-verdict"] and len(sys.argv) >= 3:
-        target_file = sys.argv[2]
+    elif args[0] in ["verify-file", "verify-verdict"] and len(args) >= 2:
+        target_file = args[1]
         success = verifier.verify_verdict_file(target_file)
         sys.exit(0 if success else 1)
-    elif sys.argv[1].endswith(".json") and os.path.isfile(sys.argv[1]):
-        target_file = sys.argv[1]
+    elif args[0].endswith(".json") and os.path.isfile(args[0]):
+        target_file = args[0]
         success = verifier.verify_verdict_file(target_file)
         sys.exit(0 if success else 1)
-    elif sys.argv[1] == "verify" and len(sys.argv) >= 3:
-        action = " ".join(sys.argv[2:])
+    elif args[0] == "verify" and len(args) >= 2:
+        action = " ".join(args[1:])
         print(f"Verifying action: '{action}'...")
         res = verifier.verify_action(action)
         v_check = verifier.verify_verdict(res, raw_action=action, local_only=True)
         res["_local_crypto_verification"] = v_check
         print(json.dumps(res, indent=2))
-    elif sys.argv[1] == "attestation":
+    elif args[0] == "attestation":
         jwks = verifier.get_jwks(refresh=True)
         manifest = verifier.get_attestation_manifest()
         print("JWKS Public Keys:\n", json.dumps(jwks, indent=2))
         print("\nAttestation Manifest:\n", json.dumps(manifest, indent=2))
-    elif sys.argv[1] == "recipe":
+    elif args[0] == "recipe":
         print_offline_recipe()
     else:
-        print("Usage:\n  python efverify.py demo\n  python efverify.py verify <action>\n  python efverify.py verify-file <verdict.json>\n  python efverify.py attestation\n  python efverify.py recipe")
+        print("Usage:\n  python efverify.py [--jwks-file path/to/jwks.json] demo\n  python efverify.py [--jwks-file path/to/jwks.json] verify <action>\n  python efverify.py [--jwks-file path/to/jwks.json] verify-file <verdict.json>\n  python efverify.py attestation\n  python efverify.py recipe")
         sys.exit(1)
 
 if __name__ == "__main__":
