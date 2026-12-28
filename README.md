@@ -228,6 +228,8 @@ Measured across the published benchmark campaign (4,203 gated actions; median 1.
 
 ## Retention Architecture & Audit Logging
 
+**Zero retention by default. Durable history when you ask for it.** Every verification runs with `zero_retention: true` by default: the prompt, reasoning chain and raw action payload are discarded immediately after signing, and the signed receipt (verdict, hashes, Ed25519 signature, reason codes, request ID) is returned to you. Durable history — signed verdicts and receipts kept for your plan window (30 days Pro · 90 days Team/Growth · 365 days Scale/Enterprise) — is opt-in per request (`zero_retention: false` or `retention_mode: "durable"`). We never train on customer data. Council calls go to third-party model providers (Groq, OpenRouter) under their terms.
+
 EthersFlow unifies audit compliance with strict data privacy through a **receipt-persist + payload-discard** model:
 
 - **Default Behavior: Ephemeral Zero Retention (`zero_retention: true`)**:
